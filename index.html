@@ -1,11 +1,11 @@
-# リアルタイム音程チェッカー | カラオケ風ピッチバー
+# MIDI専用 カラオケ音程チェッカー | ドラム音源＆トラック個別設定対応
 
 <!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>リアルタイム音程チェッカー | カラオケ風ピッチバー</title>
+  <title>MIDI専用 カラオケ音程チェッカー | ドラム音源＆トラック個別設定対応</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,69 +17,133 @@
     .font-mono-num {
       font-family: 'JetBrains Mono', monospace;
     }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #020617;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center justify-center p-3 sm:p-6 selection:bg-cyan-500 selection:text-slate-950">
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center justify-center p-3 sm:p-5 selection:bg-cyan-500 selection:text-slate-950">
 
-  <div class="w-full max-w-4xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+  <div class="w-full max-w-6xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
     
-    <!-- ヘッダー＆リアルタイム音程表示 -->
-    <header class="px-5 py-4 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
+    <!-- ヘッダー＆スコア・音程リアルタイム比較表示 -->
+    <header class="px-5 py-3.5 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 via-rose-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-rose-500/20">
           <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path>
           </svg>
         </div>
         <div>
-          <h1 class="text-base sm:text-lg font-black tracking-tight text-white">KARAOKE PITCH BAR</h1>
-          <p class="text-xs text-slate-400">複数音程の同時検出・描画＆ポリフォニックシンセ再生</p>
+          <h1 class="text-base sm:text-lg font-black tracking-tight text-white">MIDI KARAOKE STUDIO</h1>
+          <p class="text-xs text-slate-400">GM楽器自動判別・リアルドラム音源(Ch.10)再生 × 1音一致カラオケ採点</p>
         </div>
       </div>
 
-      <!-- 現在の音名・周波数バッジ（複数音対応） -->
-      <div class="flex items-center gap-3 sm:gap-5 bg-slate-950/90 px-4 py-2 rounded-xl border border-slate-800">
-        <div class="text-center min-w-[95px] max-w-[200px]">
-          <div class="text-[10px] font-bold text-slate-400 tracking-wider">検出音階 (NOTES)</div>
-          <div id="noteDisplay" class="font-mono-num text-lg sm:text-2xl font-black text-cyan-400 leading-tight truncate">--</div>
+      <!-- お手本(MIDIノート) vs マイク(自分) vs スコア -->
+      <div class="flex flex-wrap items-center gap-2.5 sm:gap-4 bg-slate-950/90 px-4 py-2 rounded-xl border border-slate-800">
+        <!-- お手本MIDI音階 -->
+        <div class="text-center min-w-[120px] max-w-[240px]">
+          <div id="guideHeaderLabel" class="text-[10px] font-bold text-amber-400 tracking-wider">🎹 採点対象MIDI (0音)</div>
+          <div id="guideNoteDisplay" class="font-mono-num text-sm sm:text-base font-black text-amber-300 leading-tight truncate">--</div>
         </div>
         <div class="h-8 w-px bg-slate-800"></div>
-        <div class="text-center min-w-[95px]">
-          <div class="text-[10px] font-bold text-slate-400 tracking-wider">主周波数</div>
-          <div id="freqDisplay" class="font-mono-num text-sm sm:text-base font-bold text-slate-200">0.0 Hz</div>
+
+        <!-- マイク最大音階 -->
+        <div class="text-center min-w-[85px]">
+          <div class="text-[10px] font-bold text-cyan-400 tracking-wider">🎤 あなたの声</div>
+          <div id="micNoteDisplay" class="font-mono-num text-lg sm:text-xl font-black text-cyan-300 leading-tight">--</div>
         </div>
-        <div class="h-8 w-px bg-slate-800 hidden sm:block"></div>
-        <div class="text-center min-w-[75px] hidden sm:block">
-          <div class="text-[10px] font-bold text-slate-400 tracking-wider">ズレ (CENTS)</div>
-          <div id="centsDisplay" class="font-mono-num text-sm sm:text-base font-bold text-slate-400">0 ct</div>
+        <div class="h-8 w-px bg-slate-800"></div>
+
+        <!-- リアルタイム一致スコア -->
+        <div class="text-center min-w-[85px]">
+          <div class="text-[10px] font-bold text-emerald-400 tracking-wider">🏆 1音一致率</div>
+          <div id="scoreDisplay" class="font-mono-num text-lg sm:text-xl font-black text-emerald-400 leading-tight">--- %</div>
         </div>
       </div>
     </header>
 
-    <!-- メイン：カラオケ風ピアノロール＆ピッチバーキャンバス -->
+    <!-- メイン：カラオケ風ピアノロール＆採点バーキャンバス -->
     <main class="p-4 sm:p-5 flex-1 flex flex-col">
-      <div id="canvasWrapper" class="relative w-full h-[360px] sm:h-[430px] bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-inner">
+      
+      <!-- MIDIアップロード＆曲情報バー -->
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-3 bg-slate-950/80 px-4 py-2.5 rounded-xl border border-slate-800">
+        <div class="flex flex-wrap items-center gap-3">
+          <label for="midiFileInput" class="cursor-pointer px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-95 text-slate-950 text-xs sm:text-sm font-black rounded-xl shadow-md transition flex items-center gap-2">
+            <span>📁 MIDIファイル (.mid) を読み込む</span>
+          </label>
+          <input id="midiFileInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" class="hidden">
+          
+          <div class="flex flex-col">
+            <span id="trackTitle" class="text-xs sm:text-sm font-bold text-slate-200 truncate max-w-[220px] sm:max-w-[360px]">
+              未選択（.midファイルを選ぶかデモ曲を使用）
+            </span>
+            <span id="trackTimeDisplay" class="font-mono-num text-[11px] text-slate-400">
+              00:00 / 00:00
+            </span>
+          </div>
+        </div>
+
+        <!-- 再生シークバー -->
+        <div class="flex-1 min-w-[180px] max-w-md flex items-center gap-2.5">
+          <input id="seekSlider" type="range" min="0" max="1000" value="0" disabled class="w-full accent-amber-400 cursor-pointer disabled:opacity-40">
+        </div>
+      </div>
+
+      <!-- キャンバス表示エリア -->
+      <div id="canvasWrapper" class="relative w-full h-[350px] sm:h-[400px] bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-inner">
         <canvas id="pitchCanvas" class="block w-full h-full"></canvas>
+
+        <!-- 凡例＆ドラムインジケーター（右上） -->
+        <div class="absolute top-3 right-3 flex flex-wrap items-center gap-2 bg-slate-950/90 backdrop-blur-md px-3 py-1.5 rounded-lg border border-slate-800 text-[11px] font-bold pointer-events-none">
+          <span id="drumHitBadge" class="hidden items-center gap-1 text-amber-200 bg-amber-950/80 border border-amber-500/40 px-2 py-0.5 rounded">
+            🥁 DRUM
+          </span>
+          <span id="echoStatusBadge" class="hidden items-center gap-1 text-rose-300 bg-rose-950/80 border border-rose-500/40 px-2 py-0.5 rounded">
+            🛡️ エコー除去中
+          </span>
+          <span class="flex items-center gap-1.5 text-amber-300">
+            <span class="w-3 h-2 rounded-sm bg-amber-400/80 border border-amber-300 inline-block"></span>
+            音程バー
+          </span>
+          <span class="flex items-center gap-1.5 text-cyan-300">
+            <span class="w-3 h-2 rounded-full bg-cyan-400 inline-block"></span>
+            あなたの声
+          </span>
+          <span class="flex items-center gap-1.5 text-emerald-300">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>
+            1音HIT!
+          </span>
+        </div>
 
         <!-- 開始前オーバーレイ -->
         <div id="startOverlay" class="absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10">
-          <div class="w-16 h-16 rounded-full bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center mb-4 text-cyan-400">
+          <div class="w-16 h-16 rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mb-4 text-amber-400">
             <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path>
             </svg>
           </div>
           <h2 id="overlayTitle" class="text-lg sm:text-xl font-extrabold text-white mb-2">
-            複数の音程・ハモリを同時に検出＆シンセ再生！
+            ドラムも楽器パートもそのまま演奏！MIDIカラオケスタジオ
           </h2>
-          <p id="overlayDesc" class="text-xs sm:text-sm text-slate-400 max-w-md mb-6 leading-relaxed">
-            声や楽器の複数の周波数を同時に解析してカラオケ音程バーを複数本描画し、同じ和音のシンセサイザー音を鳴らします（マイク音声のコピー出力はしません）。
+          <p id="overlayDesc" class="text-xs sm:text-sm text-slate-400 max-w-xl mb-6 leading-relaxed">
+            Ch.10のドラムはキック・スネア・ハイハット・シンバルなどの打楽器音源でリアルに鳴りつつ、音程バーからは自動で分離！さらにトラックごとの音色自動判別・ソロ・ミュート・カラオケ伴奏モード（主旋律オフ）にも対応しています。
           </p>
           <div class="flex flex-wrap items-center justify-center gap-3">
-            <button id="startMicBtn" type="button" class="px-6 py-3 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 active:scale-95 text-white font-extrabold rounded-xl shadow-lg shadow-cyan-500/25 transition flex items-center gap-2">
-              <span>🎤 マイクをONにしてスタート</span>
-            </button>
+            <label for="midiFileInput" class="cursor-pointer px-6 py-3 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 active:scale-95 text-slate-950 font-black rounded-xl shadow-lg shadow-amber-500/25 transition flex items-center gap-2">
+              <span>📁 MIDIファイル (.mid) を選択</span>
+            </label>
             <button id="demoModeBtn" type="button" class="px-5 py-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 active:scale-95 text-slate-200 text-sm font-bold rounded-xl transition">
-              🎵 ハモリデモで試す
+              🥁 バンド構成MIDIデモ曲で体験
             </button>
           </div>
         </div>
@@ -91,74 +155,102 @@
       <!-- コントロールパネル -->
       <div class="mt-4 flex flex-col gap-3 bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
         
-        <!-- 上段：測定スタート・デモ・軌跡クリア・シンセ発音設定 -->
+        <!-- 上段：再生・一時停止・最初から・マイクON/OFF・シンセ・ドラム音量 -->
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2.5">
-            <button id="toggleBtn" type="button" class="px-5 py-2.5 bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-slate-950 text-sm font-extrabold rounded-xl shadow-md transition">
-              🎤 測定スタート
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="playPauseBtn" type="button" class="px-5 py-2.5 bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-slate-950 text-sm font-black rounded-xl shadow-md transition">
+              ▶ カラオケ再生
             </button>
-            <button id="demoToggleBtn" type="button" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 active:scale-95 text-slate-200 text-xs sm:text-sm font-bold rounded-xl transition">
-              🎵 ハモリデモ
+            <button id="restartBtn" type="button" class="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs sm:text-sm font-bold rounded-xl transition">
+              ⏮ 最初から
             </button>
-            <button id="clearBtn" type="button" class="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-bold rounded-xl transition">
-              軌跡クリア
+            <button id="micToggleBtn" type="button" class="px-3.5 py-2.5 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs sm:text-sm font-extrabold rounded-xl transition">
+              🎤 マイク入力:待機中
             </button>
           </div>
 
-          <!-- シンセ音出力コントロール -->
-          <div class="flex flex-wrap items-center gap-2.5 bg-slate-900 px-3 py-2 rounded-xl border border-slate-800">
-            <button id="synthToggleBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 transition flex items-center gap-1.5">
-              <span>🔊 音程シンセ: ON</span>
+          <!-- ドラム＆楽器シンセ設定・キー変更 -->
+          <div class="flex flex-wrap items-center gap-2 bg-slate-900 px-3 py-2 rounded-xl border border-slate-800">
+            <button id="drumSoundBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition">
+              🥁 ドラム音源: ON
             </button>
 
-            <select id="maxVoicesSelect" aria-label="同時検出数" class="bg-slate-800 border border-slate-700 text-slate-100 text-xs font-bold rounded-lg px-2 py-1.5 focus:outline-none focus:border-cyan-500">
-              <option value="1">1音 (単音)</option>
-              <option value="2">最大 2音 (ハモリ)</option>
-              <option value="3" selected>最大 3音 (和音)</option>
-              <option value="4">最大 4音 (フル和音)</option>
+            <button id="guideSynthBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-blue-500/20 text-blue-300 border border-blue-500/40 hover:bg-blue-500/30 transition">
+              🎹 楽器シンセ: ON
+            </button>
+
+            <select id="synthWaveModeSelect" aria-label="楽器音色モード" class="bg-slate-800 border border-slate-700 text-slate-100 text-xs font-bold rounded-lg px-2 py-1.5 focus:outline-none focus:border-amber-400">
+              <option value="auto" selected>音色: GM楽器自動判別</option>
+              <option value="triangle">音色: すべて三角波</option>
+              <option value="sine">音色: すべてサイン波</option>
+              <option value="sawtooth">音色: すべてノコギリ波</option>
+              <option value="square">音色: すべて8bit矩形波</option>
             </select>
 
-            <select id="waveSelect" aria-label="シンセ音色" class="bg-slate-800 border border-slate-700 text-slate-100 text-xs font-bold rounded-lg px-2 py-1.5 focus:outline-none focus:border-cyan-500">
-              <option value="triangle" selected>🎹 柔らかい音 (三角波)</option>
-              <option value="sine">🔔 純音 (サイン波)</option>
-              <option value="sawtooth">🎻 弦楽器風 (ノコギリ波)</option>
-              <option value="square">🎮 レトロゲーム風 (矩形波)</option>
-            </select>
-
-            <select id="pitchSnapSelect" aria-label="音程補正モード" class="bg-slate-800 border border-slate-700 text-slate-100 text-xs font-bold rounded-lg px-2 py-1.5 focus:outline-none focus:border-cyan-500">
-              <option value="quantize" selected>🎯 半音に自動補正</option>
-              <option value="raw">〰️ 検出周波数をそのまま</option>
+            <select id="octaveShiftSelect" aria-label="キー変更" class="bg-slate-800 border border-slate-700 text-slate-100 text-xs font-bold rounded-lg px-2 py-1.5 focus:outline-none focus:border-cyan-500">
+              <option value="0" selected>キー: 原曲 (±0)</option>
+              <option value="12">キー: +1オクターブ</option>
+              <option value="-12">キー: -1オクターブ</option>
+              <option value="2">キー: +2 (高め)</option>
+              <option value="-2">キー: -2 (低め)</option>
             </select>
           </div>
         </div>
 
-        <!-- 下段：音域レンジ切替・音量メーター・シンセ音量スライダー -->
-        <div class="flex flex-wrap items-center justify-between gap-4 pt-2.5 border-t border-slate-800/70">
-          <div class="flex items-center gap-2">
-            <label for="rangeSelect" class="text-xs font-bold text-slate-400">表示音域:</label>
-            <select id="rangeSelect" class="bg-slate-800 border border-slate-700 text-slate-100 text-xs font-bold rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-cyan-500">
-              <option value="auto" selected>自動追従（おすすめ）</option>
-              <option value="low">低め (E2 〜 G4)</option>
-              <option value="mid">標準 (A2 〜 C5)</option>
-              <option value="high">高め (C3 〜 G5)</option>
-            </select>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-4">
-            <!-- シンセ出力音量 -->
-            <div class="flex items-center gap-2">
-              <label for="synthVolumeSlider" class="text-xs font-bold text-slate-400">シンセ音量:</label>
-              <input id="synthVolumeSlider" type="range" min="0" max="100" value="35" class="w-20 accent-emerald-400 cursor-pointer">
+        <!-- 中段：表示・採点フィルター、エコー除去、雑音カット、音量スライダー -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-800/70">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1.5">
+              <label for="rangeSelect" class="text-xs font-bold text-slate-400">表示音域:</label>
+              <select id="rangeSelect" class="bg-slate-800 border border-slate-700 text-slate-100 text-xs font-bold rounded-lg px-2 py-1.5 focus:outline-none focus:border-cyan-500">
+                <option value="auto" selected>自動追従（曲の音域にフィット）</option>
+                <option value="wide">広域フル表示 (C2 〜 C7)</option>
+                <option value="low">低め (E2 〜 G4)</option>
+                <option value="mid">標準 (A2 〜 C5)</option>
+                <option value="high">高め (C3 〜 G5)</option>
+              </select>
             </div>
 
-            <!-- 入力レベルバー -->
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-bold text-slate-400">入力音量:</span>
-              <div class="w-24 h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
-                <div id="volumeBar" class="h-full w-0 bg-gradient-to-r from-emerald-400 via-cyan-400 to-amber-400 transition-all duration-75"></div>
+            <button id="aecToggleBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30 transition">
+              🛡️ エコー除去: ON
+            </button>
+
+            <div class="flex items-center gap-1.5">
+              <label for="noiseGateSlider" class="text-xs font-bold text-slate-400">雑音カット:</label>
+              <input id="noiseGateSlider" type="range" min="1" max="10" value="4" class="w-16 accent-rose-400 cursor-pointer">
+              <span id="noiseGateLabel" class="font-mono-num text-xs font-bold text-slate-300 w-4">4</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex items-center gap-1.5">
+              <label for="drumVolSlider" class="text-xs font-bold text-amber-300">🥁 ドラム音量:</label>
+              <input id="drumVolSlider" type="range" min="0" max="100" value="75" class="w-16 accent-amber-400 cursor-pointer">
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <label for="masterVolSlider" class="text-xs font-bold text-blue-300">🎹 楽器音量:</label>
+              <input id="masterVolSlider" type="range" min="0" max="100" value="55" class="w-16 accent-blue-400 cursor-pointer">
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-bold text-slate-400">声レベル:</span>
+              <div class="w-20 h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                <div id="volumeBar" class="h-full w-0 bg-gradient-to-r from-cyan-400 via-emerald-400 to-rose-400 transition-all duration-75"></div>
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- 下段：トラック別ミキサー（鳴らす/消す、ソロ、音程バー表示/採点対象ON/OFF） -->
+        <div id="trackMixerContainer" class="hidden pt-2.5 border-t border-slate-800/70">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold text-slate-300">🎛️ トラック別コントロール（音のON/OFF・ソロ・カラオケバー採点対象）</span>
+            <button id="resetTracksBtn" type="button" class="text-[11px] font-bold text-cyan-400 hover:text-cyan-300 underline">
+              すべて標準に戻す
+            </button>
+          </div>
+          <div id="trackMixerList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-40 overflow-y-auto pr-1"></div>
         </div>
 
       </div>
@@ -172,69 +264,124 @@
     const canvas = document.getElementById('pitchCanvas');
     const ctx = canvas.getContext('2d');
 
-    const startOverlay = document.getElementById('startOverlay');
-    const overlayTitle = document.getElementById('overlayTitle');
-    const overlayDesc = document.getElementById('overlayDesc');
-    const startMicBtn = document.getElementById('startMicBtn');
-    const demoModeBtn = document.getElementById('demoModeBtn');
+    const midiFileInput = document.getElementById('midiFileInput');
+    const trackTitle = document.getElementById('trackTitle');
+    const trackTimeDisplay = document.getElementById('trackTimeDisplay');
+    const seekSlider = document.getElementById('seekSlider');
 
-    const noteDisplay = document.getElementById('noteDisplay');
-    const freqDisplay = document.getElementById('freqDisplay');
-    const centsDisplay = document.getElementById('centsDisplay');
+    const startOverlay = document.getElementById('startOverlay');
+    const demoModeBtn = document.getElementById('demoModeBtn');
+    const drumHitBadge = document.getElementById('drumHitBadge');
+    const echoStatusBadge = document.getElementById('echoStatusBadge');
+
+    const guideHeaderLabel = document.getElementById('guideHeaderLabel');
+    const guideNoteDisplay = document.getElementById('guideNoteDisplay');
+    const micNoteDisplay = document.getElementById('micNoteDisplay');
+    const scoreDisplay = document.getElementById('scoreDisplay');
     const messageBox = document.getElementById('messageBox');
 
-    const toggleBtn = document.getElementById('toggleBtn');
-    const demoToggleBtn = document.getElementById('demoToggleBtn');
-    const clearBtn = document.getElementById('clearBtn');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const micToggleBtn = document.getElementById('micToggleBtn');
+    const drumSoundBtn = document.getElementById('drumSoundBtn');
+    const guideSynthBtn = document.getElementById('guideSynthBtn');
+    const synthWaveModeSelect = document.getElementById('synthWaveModeSelect');
+    const octaveShiftSelect = document.getElementById('octaveShiftSelect');
+
+    const aecToggleBtn = document.getElementById('aecToggleBtn');
+    const noiseGateSlider = document.getElementById('noiseGateSlider');
+    const noiseGateLabel = document.getElementById('noiseGateLabel');
+
     const rangeSelect = document.getElementById('rangeSelect');
+    const drumVolSlider = document.getElementById('drumVolSlider');
+    const masterVolSlider = document.getElementById('masterVolSlider');
     const volumeBar = document.getElementById('volumeBar');
 
-    // シンセ・複数音コントロール要素
-    const synthToggleBtn = document.getElementById('synthToggleBtn');
-    const maxVoicesSelect = document.getElementById('maxVoicesSelect');
-    const waveSelect = document.getElementById('waveSelect');
-    const pitchSnapSelect = document.getElementById('pitchSnapSelect');
-    const synthVolumeSlider = document.getElementById('synthVolumeSlider');
+    const trackMixerContainer = document.getElementById('trackMixerContainer');
+    const trackMixerList = document.getElementById('trackMixerList');
+    const resetTracksBtn = document.getElementById('resetTracksBtn');
 
     // 音名テーブル
     const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
     const NOTE_NAMES_JP = ['ド', 'ド#', 'レ', 'レ#', 'ミ', 'ファ', 'ファ#', 'ソ', 'ソ#', 'ラ', 'ラ#', 'シ'];
 
-    // 各音（ボイス0〜3）ごとのカラオケバー配色
-    const VOICE_PALETTES = [
-      { start: '#0284c7', mid: '#06b6d4', end: '#67e8f9', glow: 'rgba(34, 211, 238, 0.65)', tag: '#67e8f9', border: '#22d3ee' }, // 1音目: シアン
-      { start: '#db2777', mid: '#f43f5e', end: '#fda4af', glow: 'rgba(244, 63, 94, 0.65)', tag: '#fda4af', border: '#fb7185' },  // 2音目: ローズピンク
-      { start: '#d97706', mid: '#f59e0b', end: '#fcd34d', glow: 'rgba(245, 158, 11, 0.65)', tag: '#fcd34d', border: '#fbbf24' }, // 3音目: アンバーゴールド
-      { start: '#7c3aed', mid: '#a855f7', end: '#d8b4fe', glow: 'rgba(168, 85, 247, 0.65)', tag: '#d8b4fe', border: '#c084fc' } // 4音目: パープル
+    // トラック別カラーパレット
+    const TRACK_COLORS = [
+      { fill: 'rgba(251, 191, 36, ', stroke: '#fbbf24', badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
+      { fill: 'rgba(244, 114, 182, ', stroke: '#f472b6', badge: 'bg-pink-500/20 text-pink-300 border-pink-500/40' },
+      { fill: 'rgba(167, 139, 250, ', stroke: '#a78bfa', badge: 'bg-purple-500/20 text-purple-300 border-purple-500/40' },
+      { fill: 'rgba(96, 165, 250, ', stroke: '#60a5fa', badge: 'bg-blue-500/20 text-blue-300 border-blue-500/40' },
+      { fill: 'rgba(251, 146, 60, ', stroke: '#fb923c', badge: 'bg-orange-500/20 text-orange-300 border-orange-500/40' },
+      { fill: 'rgba(45, 212, 191, ', stroke: '#2dd4bf', badge: 'bg-teal-500/20 text-teal-300 border-teal-500/40' }
     ];
 
-    // オーディオ・状態管理
+    // GM音色番号(0〜127)から最適なWebAudio波形とカテゴリ名を取得
+    function getGmInstrumentProfile(program) {
+      if (program >= 0 && program <= 7) return { label: 'Piano', wave: 'triangle', cutoff: 3200 };
+      if (program >= 8 && program <= 15) return { label: 'Bell/Perc', wave: 'sine', cutoff: 4200 };
+      if (program >= 16 && program <= 23) return { label: 'Organ', wave: 'sine', cutoff: 2600 };
+      if (program >= 24 && program <= 31) return { label: 'Guitar', wave: 'triangle', cutoff: 2800 };
+      if (program >= 32 && program <= 39) return { label: 'Bass', wave: 'triangle', cutoff: 1100 };
+      if (program >= 40 && program <= 55) return { label: 'Strings/Choir', wave: 'sawtooth', cutoff: 2200 };
+      if (program >= 56 && program <= 79) return { label: 'Brass/Reed', wave: 'sawtooth', cutoff: 2600 };
+      if (program >= 80 && program <= 87) return { label: 'Synth Lead', wave: 'square', cutoff: 2400 };
+      if (program >= 88 && program <= 103) return { label: 'Synth Pad', wave: 'sine', cutoff: 2000 };
+      return { label: 'Inst', wave: 'triangle', cutoff: 2800 };
+    }
+
+    // Web Audio API & 状態管理
     let audioCtx = null;
-    let analyser = null;
-    let micStream = null;
-    let timeDataBuffer = null;
-    let freqDataBuffer = null;
+    let speakerRefAnalyser = null;
+    let speakerRefFreqBuf = null;
+    let noiseBuffer = null; // スネア・ハイハット・シンバル用のホワイトノイズバッファ
 
-    // ポリフォニック（最大4音）シンセサイザーボイス配列
-    // ※マイク音声とは完全に独立したオシレーター群
-    const MAX_VOICES = 4;
+    // ポリフォニック（最大36ボイス同時発音）楽器シンセサイザー
+    const MAX_POLY_VOICES = 36;
     let synthVoices = [];
-    let isSynthEnabled = true;
+    let synthMasterFilter = null;
+    let synthMasterCompressor = null;
+    let isGuideSynthOn = true;
+    let isDrumSoundOn = true;
 
-    let isRunning = false;
-    let isDemoMode = false;
+    // マイク入力解析用ノード
+    let micStream = null;
+    let micAnalyser = null;
+    let micTimeBuf = null;
+    let micFreqBuf = null;
+    let isMicActive = false;
+
+    // エコー対策フラグ
+    let isAecEnabled = true;
+    let lastValidMicMidi = null;
+    let lastValidMicTime = -999;
+
+    // 再生タイムライン管理
+    let isPlaying = false;
+    let songDuration = 0;
+    let playbackOffset = 0;
+    let playbackStartCtxTime = 0;
     let animFrameId = null;
 
-    // ピッチ履歴データ（各フレームに複数の音程オブジェクト配列を保持）
-    // 各要素: Array<{ midi: number, freq: number, cents: number, magnitude: number }>
-    const MAX_HISTORY = 240;
-    let pitchHistory = Array.from({ length: MAX_HISTORY }, () => []);
+    // パース済みMIDIデータ
+    // parsedMidiNotes: Array<{ midi, start, end, velocity, channel, track, program, isDrum }>
+    let parsedMidiNotes = [];
+    let nextDrumTriggerIdx = 0; // ドラムトリガー発火ポインタ
+    let lastDrumHitTime = -999;
 
-    // 表示中のMIDIノート範囲
-    let viewMinMidi = 48; // C3
-    let viewMaxMidi = 76; // E5
-    let targetMinMidi = 48;
-    let targetMaxMidi = 76;
+    // トラック別状態: Map<trackIndex, { index, name, noteCount, isDrumTrack, program, muteAudio, soloAudio, showOnBar }>
+    let trackConfigs = new Map();
+
+    // ユーザー歌唱履歴（採点フレーム単位: STEP_SEC = 0.04s）
+    const STEP_SEC = 0.04;
+    let userSingMap = new Map();
+    let totalTargetFrames = 0;
+    let matchedFrames = 0;
+
+    // 表示音域レンジ
+    let viewMinMidi = 45; // A2
+    let viewMaxMidi = 81; // A5
+    let targetMinMidi = 45;
+    let targetMaxMidi = 81;
 
     // 通知表示
     function showMessage(text, type = 'info') {
@@ -242,17 +389,16 @@
       messageBox.classList.remove(
         'hidden',
         'bg-rose-950/60', 'border-rose-500/40', 'text-rose-300',
-        'bg-blue-950/60', 'border-blue-500/40', 'text-blue-300'
+        'bg-blue-950/60', 'border-blue-500/40', 'text-blue-300',
+        'bg-emerald-950/60', 'border-emerald-500/40', 'text-emerald-300'
       );
       if (type === 'error') {
         messageBox.classList.add('bg-rose-950/60', 'border-rose-500/40', 'text-rose-300');
+      } else if (type === 'success') {
+        messageBox.classList.add('bg-emerald-950/60', 'border-emerald-500/40', 'text-emerald-300');
       } else {
         messageBox.classList.add('bg-blue-950/60', 'border-blue-500/40', 'text-blue-300');
       }
-    }
-
-    function hideMessage() {
-      messageBox.classList.add('hidden');
     }
 
     // レスポンシブCanvasリサイズ
@@ -262,12 +408,12 @@
       canvas.width = Math.max(1, Math.floor(rect.width * dpr));
       canvas.height = Math.max(1, Math.floor(rect.height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawPitchCanvas();
+      drawKaraokeScreen(getCurrentPlaybackTime());
     }
 
     window.addEventListener('resize', resizeCanvas);
 
-    // 周波数(Hz) <-> MIDIノート番号
+    // 周波数 <-> MIDI変換
     function freqToMidi(freq) {
       return 69 + 12 * Math.log2(freq / 440);
     }
@@ -276,25 +422,611 @@
       return 440 * Math.pow(2, (midi - 69) / 12);
     }
 
-    // MIDIノート番号 -> 音名オブジェクト
     function getNoteInfo(midiFloat) {
       const nearestMidi = Math.round(midiFloat);
       const cents = Math.round((midiFloat - nearestMidi) * 100);
       const noteIndex = ((nearestMidi % 12) + 12) % 12;
       const octave = Math.floor(nearestMidi / 12) - 1;
-      const isSharp = NOTE_NAMES[noteIndex].includes('#');
       return {
         midi: nearestMidi,
         name: `${NOTE_NAMES[noteIndex]}${octave}`,
         jpName: NOTE_NAMES_JP[noteIndex],
-        cents,
-        isSharp
+        cents
       };
     }
 
-    // AudioContextおよびポリフォニック（最大4音）シンセの初期化
-    // ※マイクのMediaStreamSourceはanalyserにのみ接続し、audioCtx.destinationには一切接続しない
-    async function ensureAudioAndPolySynth() {
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) sec = 0;
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    // ==========================================
+    // Web Audio API リアルシンセ・ドラム音源エンジン
+    // ==========================================
+    function createNoiseBuffer(context) {
+      const length = context.sampleRate * 1.5;
+      const buffer = context.createBuffer(1, length, context.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      return buffer;
+    }
+
+    // General MIDI Drum Map (Ch.10 / Note 27〜87) に基づくシンセドラム発音
+    function triggerSynthDrum(midiNote, velocity) {
+      if (!audioCtx || !isDrumSoundOn) return;
+      const drumMasterVol = Number(drumVolSlider.value) / 100;
+      if (drumMasterVol <= 0) return;
+
+      const now = audioCtx.currentTime;
+      const vel = Math.max(0.05, Math.min(1.0, velocity)) * drumMasterVol * 0.65;
+
+      const connectOut = (node) => {
+        node.connect(audioCtx.destination);
+        if (speakerRefAnalyser) node.connect(speakerRefAnalyser);
+      };
+
+      // 1. バスドラム / キック (35: Acoustic Bass Drum, 36: Bass Drum 1)
+      if (midiNote === 35 || midiNote === 36) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(145, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.09);
+        osc.frequency.exponentialRampToValueAtTime(28, now + 0.24);
+
+        gain.gain.setValueAtTime(vel * 1.35, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+
+        osc.connect(gain);
+        connectOut(gain);
+        osc.start(now);
+        osc.stop(now + 0.27);
+        return;
+      }
+
+      // 2. スネアドラム / リムショット / ハンドクラップ (37, 38, 39, 40)
+      if (midiNote === 37 || midiNote === 38 || midiNote === 39 || midiNote === 40) {
+        // スネア胴鳴り（トーン成分）
+        if (midiNote !== 39) {
+          const osc = audioCtx.createOscillator();
+          const oscGain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(midiNote === 37 ? 320 : 195, now);
+          osc.frequency.exponentialRampToValueAtTime(85, now + 0.11);
+
+          oscGain.gain.setValueAtTime(vel * 0.75, now);
+          oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+          osc.connect(oscGain);
+          connectOut(oscGain);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        }
+
+        // スナッピー（ノイズ成分）
+        if (noiseBuffer) {
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = noiseBuffer;
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(midiNote === 39 ? 1500 : 2200, now);
+          filter.Q.setValueAtTime(0.9, now);
+
+          const nGain = audioCtx.createGain();
+          const dur = midiNote === 37 ? 0.06 : 0.19;
+          nGain.gain.setValueAtTime(vel * 0.95, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+          noise.connect(filter);
+          filter.connect(nGain);
+          connectOut(nGain);
+          noise.start(now);
+          noise.stop(now + dur + 0.01);
+        }
+        return;
+      }
+
+      // 3. クローズドハイハット / ペダルハイハット (42, 44)
+      if (midiNote === 42 || midiNote === 44) {
+        if (noiseBuffer) {
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = noiseBuffer;
+          const hp = audioCtx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.setValueAtTime(7500, now);
+
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(vel * 0.45, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+
+          noise.connect(hp);
+          hp.connect(gain);
+          connectOut(gain);
+          noise.start(now);
+          noise.stop(now + 0.065);
+        }
+        return;
+      }
+
+      // 4. オープンハイハット (46)
+      if (midiNote === 46) {
+        if (noiseBuffer) {
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = noiseBuffer;
+          const hp = audioCtx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.setValueAtTime(6800, now);
+
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(vel * 0.5, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+          noise.connect(hp);
+          hp.connect(gain);
+          connectOut(gain);
+          noise.start(now);
+          noise.stop(now + 0.3);
+        }
+        return;
+      }
+
+      // 5. タム各種 (41: Low Floor Tom, 43: High Floor Tom, 45: Low Tom, 47: Low-Mid Tom, 48: Hi-Mid Tom, 50: High Tom)
+      if ([41, 43, 45, 47, 48, 50].includes(midiNote)) {
+        const tomFreqMap = { 41: 75, 43: 90, 45: 110, 47: 135, 48: 165, 50: 200 };
+        const startF = tomFreqMap[midiNote] || 120;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(startF * 1.35, now);
+        osc.frequency.exponentialRampToValueAtTime(startF * 0.65, now + 0.22);
+
+        gain.gain.setValueAtTime(vel * 0.9, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+        osc.connect(gain);
+        connectOut(gain);
+        osc.start(now);
+        osc.stop(now + 0.25);
+        return;
+      }
+
+      // 6. クラッシュ・ライド・スプラッシュ・チャイナシンバル (49, 51, 52, 53, 55, 57, 59)
+      if ([49, 51, 52, 53, 55, 57, 59].includes(midiNote)) {
+        if (noiseBuffer) {
+          const isRide = midiNote === 51 || midiNote === 53 || midiNote === 59;
+          const dur = isRide ? 0.35 : 0.75;
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = noiseBuffer;
+          const bp = audioCtx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(isRide ? 5800 : 4800, now);
+          bp.Q.setValueAtTime(0.6, now);
+
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(vel * (isRide ? 0.42 : 0.6), now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+          noise.connect(bp);
+          bp.connect(gain);
+          connectOut(gain);
+          noise.start(now);
+          noise.stop(now + dur + 0.02);
+        }
+        return;
+      }
+
+      // 7. その他のラテンパーカッション・カウベル・タンバリン等 (54, 56, 58, 60〜87)
+      if (noiseBuffer) {
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = noiseBuffer;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1200 + (midiNote % 24) * 220, now);
+        bp.Q.setValueAtTime(2.5, now);
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(vel * 0.45, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+        noise.connect(bp);
+        bp.connect(gain);
+        connectOut(gain);
+        noise.start(now);
+        noise.stop(now + 0.1);
+      }
+    }
+
+    // ==========================================
+    // Standard MIDI File (.mid) バイナリパーサー
+    // ==========================================
+    function parseStandardMidiFile(arrayBuffer) {
+      const view = new DataView(arrayBuffer);
+      const bytes = new Uint8Array(arrayBuffer);
+      let pos = 0;
+
+      const readStr = (len) => {
+        let s = '';
+        for (let i = 0; i < len && pos + i < bytes.length; i++) {
+          s += String.fromCharCode(bytes[pos + i]);
+        }
+        pos += len;
+        return s;
+      };
+
+      const readUint32 = () => {
+        const val = view.getUint32(pos, false);
+        pos += 4;
+        return val;
+      };
+
+      const readUint16 = () => {
+        const val = view.getUint16(pos, false);
+        pos += 2;
+        return val;
+      };
+
+      const readVarLen = (endPos) => {
+        let value = 0;
+        while (pos < endPos) {
+          const b = bytes[pos++];
+          value = (value << 7) | (b & 0x7f);
+          if ((b & 0x80) === 0) break;
+        }
+        return value;
+      };
+
+      if (bytes.length < 14 || readStr(4) !== 'MThd') {
+        throw new Error('有効なStandard MIDIファイル (MThdヘッダ) ではありません。');
+      }
+
+      const headerLen = readUint32();
+      readUint16(); // format
+      const numTracks = readUint16();
+      const division = readUint16();
+      if (headerLen > 6) {
+        pos += (headerLen - 6);
+      }
+
+      if (division & 0x8000) {
+        throw new Error('SMPTEタイムコード形式のMIDIは非対応です（一般的なTPQN形式のMIDIをご利用ください）。');
+      }
+      const ticksPerQuarter = division;
+
+      const tempoEvents = [{ tick: 0, tempo: 500000 }];
+      const rawNoteEvents = [];
+      const trackMetaList = [];
+      const channelPrograms = new Uint8Array(16); // 各チャンネルの現在のGM音色番号
+
+      const textDecoder = new TextDecoder('utf-8', { fatal: false });
+
+      for (let t = 0; t < numTracks && pos + 8 <= bytes.length; t++) {
+        const chunkId = readStr(4);
+        const chunkLen = readUint32();
+        const chunkEnd = Math.min(bytes.length, pos + chunkLen);
+
+        if (chunkId !== 'MTrk') {
+          pos = chunkEnd;
+          continue;
+        }
+
+        let currentTick = 0;
+        let runningStatus = 0;
+        let trackName = '';
+        let noteOnCount = 0;
+        let drumNoteCount = 0;
+        let lastProgram = 0;
+
+        while (pos < chunkEnd) {
+          const delta = readVarLen(chunkEnd);
+          currentTick += delta;
+          if (pos >= chunkEnd) break;
+
+          let statusByte = bytes[pos];
+          if (statusByte >= 0x80) {
+            pos++;
+            if (statusByte < 0xf0) {
+              runningStatus = statusByte;
+            }
+          } else {
+            statusByte = runningStatus;
+          }
+
+          if (statusByte === 0xff) {
+            if (pos >= chunkEnd) break;
+            const metaType = bytes[pos++];
+            const metaLen = readVarLen(chunkEnd);
+            const metaEnd = Math.min(chunkEnd, pos + metaLen);
+
+            if (metaType === 0x51 && metaLen >= 3) {
+              const tempo = (bytes[pos] << 16) | (bytes[pos + 1] << 8) | bytes[pos + 2];
+              tempoEvents.push({ tick: currentTick, tempo });
+            } else if (metaType === 0x03 && metaLen > 0 && !trackName) {
+              trackName = textDecoder.decode(bytes.subarray(pos, metaEnd)).replace(/\0/g, '').trim();
+            } else if (metaType === 0x2f) {
+              pos = chunkEnd;
+              break;
+            }
+            pos = metaEnd;
+          } else if (statusByte === 0xf0 || statusByte === 0xf7) {
+            const sysLen = readVarLen(chunkEnd);
+            pos = Math.min(chunkEnd, pos + sysLen);
+          } else {
+            const eventType = statusByte & 0xf0;
+            const channel = statusByte & 0x0f;
+
+            if (eventType === 0x90) {
+              const note = bytes[pos++];
+              const vel = bytes[pos++];
+              const prog = channelPrograms[channel];
+              if (vel > 0) {
+                rawNoteEvents.push({
+                  tick: currentTick,
+                  type: 'on',
+                  midi: note,
+                  velocity: vel / 127,
+                  channel,
+                  track: t,
+                  program: prog
+                });
+                noteOnCount++;
+                if (channel === 9) drumNoteCount++;
+              } else {
+                rawNoteEvents.push({ tick: currentTick, type: 'off', midi: note, velocity: 0, channel, track: t, program: prog });
+              }
+            } else if (eventType === 0x80) {
+              const note = bytes[pos++];
+              pos++;
+              rawNoteEvents.push({ tick: currentTick, type: 'off', midi: note, velocity: 0, channel, track: t, program: channelPrograms[channel] });
+            } else if (eventType === 0xc0) {
+              // Program Change (楽器音色指定)
+              const prog = bytes[pos++];
+              channelPrograms[channel] = prog;
+              lastProgram = prog;
+            } else if (eventType === 0xd0) {
+              pos += 1;
+            } else {
+              pos += 2;
+            }
+          }
+        }
+
+        const isDrumTrack = noteOnCount > 0 && (drumNoteCount / noteOnCount) > 0.5;
+        const instLabel = isDrumTrack ? 'Drums (Ch.10)' : getGmInstrumentProfile(lastProgram).label;
+
+        trackMetaList.push({
+          index: t,
+          name: trackName || `${instLabel} (Tr.${t + 1})`,
+          noteCount: noteOnCount,
+          isDrumTrack,
+          program: lastProgram
+        });
+
+        pos = chunkEnd;
+      }
+
+      tempoEvents.sort((a, b) => a.tick - b.tick);
+      const tempoMap = [];
+      let accSeconds = 0;
+      let prevTick = 0;
+      let currentTempo = tempoEvents[0].tempo;
+
+      for (const te of tempoEvents) {
+        const deltaTicks = te.tick - prevTick;
+        accSeconds += (deltaTicks / ticksPerQuarter) * (currentTempo / 1000000);
+        tempoMap.push({
+          tick: te.tick,
+          seconds: accSeconds,
+          tempo: te.tempo
+        });
+        prevTick = te.tick;
+        currentTempo = te.tempo;
+      }
+
+      const tickToSeconds = (tick) => {
+        let idx = 0;
+        for (let i = tempoMap.length - 1; i >= 0; i--) {
+          if (tempoMap[i].tick <= tick) {
+            idx = i;
+            break;
+          }
+        }
+        const entry = tempoMap[idx];
+        return entry.seconds + ((tick - entry.tick) / ticksPerQuarter) * (entry.tempo / 1000000);
+      };
+
+      rawNoteEvents.sort((a, b) => {
+        if (a.tick !== b.tick) return a.tick - b.tick;
+        return a.type === 'off' && b.type === 'on' ? -1 : 1;
+      });
+
+      const activeNotesMap = new Map();
+      const completedNotes = [];
+      let maxEndSec = 0;
+
+      for (const ev of rawNoteEvents) {
+        const sec = tickToSeconds(ev.tick);
+        const key = `${ev.track}_${ev.channel}_${ev.midi}`;
+
+        if (ev.type === 'on') {
+          if (!activeNotesMap.has(key)) activeNotesMap.set(key, []);
+          activeNotesMap.get(key).push({ startSec: sec, velocity: ev.velocity, program: ev.program });
+        } else {
+          const stack = activeNotesMap.get(key);
+          if (stack && stack.length > 0) {
+            const started = stack.shift();
+            const endSec = Math.max(started.startSec + 0.03, sec);
+            completedNotes.push({
+              midi: ev.midi,
+              start: started.startSec,
+              end: endSec,
+              velocity: started.velocity,
+              channel: ev.channel,
+              track: ev.track,
+              program: started.program,
+              isDrum: ev.channel === 9
+            });
+            if (endSec > maxEndSec) maxEndSec = endSec;
+          }
+        }
+      }
+
+      for (const [key, stack] of activeNotesMap.entries()) {
+        const [trackStr, chStr, midiStr] = key.split('_');
+        const ch = Number(chStr);
+        for (const started of stack) {
+          const endSec = Math.max(started.startSec + 0.25, maxEndSec);
+          completedNotes.push({
+            midi: Number(midiStr),
+            start: started.startSec,
+            end: endSec,
+            velocity: started.velocity,
+            channel: ch,
+            track: Number(trackStr),
+            program: started.program,
+            isDrum: ch === 9
+          });
+          if (endSec > maxEndSec) maxEndSec = endSec;
+        }
+      }
+
+      completedNotes.sort((a, b) => a.start - b.start);
+
+      return {
+        notes: completedNotes,
+        tracks: trackMetaList.filter(tr => tr.noteCount > 0),
+        duration: maxEndSec + 1.0
+      };
+    }
+
+    // トラックミキサーUI構築＆判定ヘルパー
+    function setupTrackConfigs(tracks) {
+      trackConfigs.clear();
+      for (const tr of tracks) {
+        trackConfigs.set(tr.index, {
+          ...tr,
+          muteAudio: false,
+          soloAudio: false,
+          // ドラムトラックはそのままドラム音源で鳴らし、音程バー表示はデフォルトOFF（手動でONも可能）
+          showOnBar: !tr.isDrumTrack
+        });
+      }
+      renderTrackMixerUI();
+    }
+
+    function isTrackAudible(trackIndex) {
+      const cfg = trackConfigs.get(trackIndex);
+      if (!cfg) return true;
+      const anySolo = Array.from(trackConfigs.values()).some(c => c.soloAudio);
+      if (anySolo) return cfg.soloAudio;
+      return !cfg.muteAudio;
+    }
+
+    function isTrackShownOnBar(trackIndex) {
+      const cfg = trackConfigs.get(trackIndex);
+      return cfg ? cfg.showOnBar : true;
+    }
+
+    function renderTrackMixerUI() {
+      if (trackConfigs.size === 0) {
+        trackMixerContainer.classList.add('hidden');
+        return;
+      }
+      trackMixerContainer.classList.remove('hidden');
+      trackMixerList.innerHTML = '';
+
+      for (const cfg of trackConfigs.values()) {
+        const palette = TRACK_COLORS[cfg.index % TRACK_COLORS.length];
+        const card = document.createElement('div');
+        card.className = 'flex items-center justify-between gap-2 bg-slate-900/95 px-2.5 py-2 rounded-lg border border-slate-800 text-xs';
+
+        const titleWrap = document.createElement('div');
+        titleWrap.className = 'flex items-center gap-1.5 min-w-0 flex-1';
+
+        const dot = document.createElement('span');
+        dot.className = `w-2.5 h-2.5 rounded-full shrink-0 ${cfg.isDrumTrack ? 'bg-amber-400' : ''}`;
+        if (!cfg.isDrumTrack) {
+          dot.style.backgroundColor = palette.stroke;
+        }
+
+        const label = document.createElement('span');
+        label.className = 'font-bold text-slate-200 truncate';
+        label.title = `${cfg.name} (${cfg.noteCount}音)`;
+        label.textContent = `${cfg.isDrumTrack ? '🥁 ' : ''}${cfg.name}`;
+
+        titleWrap.appendChild(dot);
+        titleWrap.appendChild(label);
+
+        const btnGroup = document.createElement('div');
+        btnGroup.className = 'flex items-center gap-1 shrink-0';
+
+        // Muteボタン (音ON/OFF)
+        const muteBtn = document.createElement('button');
+        muteBtn.type = 'button';
+        muteBtn.textContent = cfg.muteAudio ? '🔇' : '🔊';
+        muteBtn.title = cfg.muteAudio ? 'ミュート解除' : 'このトラックの音を消す';
+        muteBtn.className = cfg.muteAudio
+          ? 'px-1.5 py-1 rounded bg-rose-500/25 text-rose-300 border border-rose-500/40 font-bold text-[11px]'
+          : 'px-1.5 py-1 rounded bg-slate-800 text-slate-200 border border-slate-700 font-bold text-[11px] hover:bg-slate-700';
+        muteBtn.addEventListener('click', () => {
+          cfg.muteAudio = !cfg.muteAudio;
+          renderTrackMixerUI();
+        });
+
+        // Soloボタン
+        const soloBtn = document.createElement('button');
+        soloBtn.type = 'button';
+        soloBtn.textContent = 'S';
+        soloBtn.title = 'ソロ再生（このトラックだけ鳴らす）';
+        soloBtn.className = cfg.soloAudio
+          ? 'px-2 py-1 rounded bg-amber-400 text-slate-950 font-black text-[11px]'
+          : 'px-2 py-1 rounded bg-slate-800 text-slate-400 border border-slate-700 font-bold text-[11px] hover:bg-slate-700';
+        soloBtn.addEventListener('click', () => {
+          cfg.soloAudio = !cfg.soloAudio;
+          renderTrackMixerUI();
+        });
+
+        // バー表示＆採点対象ボタン
+        const barBtn = document.createElement('button');
+        barBtn.type = 'button';
+        barBtn.textContent = cfg.showOnBar ? 'バーON' : 'バーOFF';
+        barBtn.title = 'カラオケ音程バーに表示・採点対象にするか切り替え';
+        barBtn.className = cfg.showOnBar
+          ? 'px-2 py-1 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-extrabold text-[10px]'
+          : 'px-2 py-1 rounded bg-slate-800 text-slate-500 border border-slate-700 font-bold text-[10px] hover:bg-slate-700';
+        barBtn.addEventListener('click', () => {
+          cfg.showOnBar = !cfg.showOnBar;
+          renderTrackMixerUI();
+          fitViewRangeToSongImmediately();
+          drawKaraokeScreen(getCurrentPlaybackTime());
+        });
+
+        btnGroup.appendChild(muteBtn);
+        btnGroup.appendChild(soloBtn);
+        btnGroup.appendChild(barBtn);
+
+        card.appendChild(titleWrap);
+        card.appendChild(btnGroup);
+        trackMixerList.appendChild(card);
+      }
+    }
+
+    resetTracksBtn.addEventListener('click', () => {
+      for (const cfg of trackConfigs.values()) {
+        cfg.muteAudio = false;
+        cfg.soloAudio = false;
+        cfg.showOnBar = !cfg.isDrumTrack;
+      }
+      renderTrackMixerUI();
+      fitViewRangeToSongImmediately();
+      drawKaraokeScreen(getCurrentPlaybackTime());
+    });
+
+    // AudioContextおよびスピーカー出力参照アナライザの初期化
+    async function ensureAudioContext() {
       if (!audioCtx) {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         audioCtx = new AudioContextClass();
@@ -302,184 +1034,27 @@
       if (audioCtx.state === 'suspended') {
         await audioCtx.resume();
       }
-
-      if (synthVoices.length === 0) {
-        for (let i = 0; i < MAX_VOICES; i++) {
-          const osc = audioCtx.createOscillator();
-          const filter = audioCtx.createBiquadFilter();
-          const gain = audioCtx.createGain();
-
-          osc.type = waveSelect.value;
-          osc.frequency.setValueAtTime(440, audioCtx.currentTime);
-
-          filter.type = 'lowpass';
-          filter.frequency.setValueAtTime(1900, audioCtx.currentTime);
-
-          gain.gain.setValueAtTime(0, audioCtx.currentTime);
-
-          // 接続経路: Oscillator -> Filter -> Gain -> Speakers
-          osc.connect(filter);
-          filter.connect(gain);
-          gain.connect(audioCtx.destination);
-
-          osc.start();
-          synthVoices.push({ osc, filter, gain });
-        }
+      if (!noiseBuffer) {
+        noiseBuffer = createNoiseBuffer(audioCtx);
+      }
+      if (!speakerRefAnalyser) {
+        speakerRefAnalyser = audioCtx.createAnalyser();
+        speakerRefAnalyser.fftSize = 4096;
+        speakerRefAnalyser.smoothingTimeConstant = 0.35;
+        speakerRefFreqBuf = new Float32Array(speakerRefAnalyser.frequencyBinCount);
       }
     }
 
-    // 検出された複数の音程リストに応じて各シンセボイスを同時更新（和音再生）
-    function updatePolySynthTones(detectedNotes) {
-      if (!audioCtx || synthVoices.length === 0) return;
-
-      const now = audioCtx.currentTime;
-      const activeCount = isSynthEnabled ? Math.min(detectedNotes.length, MAX_VOICES) : 0;
-
-      const userVol = Number(synthVolumeSlider.value) / 100;
-      const waveScale = waveSelect.value === 'sawtooth' || waveSelect.value === 'square' ? 0.14 : 0.28;
-      // 複数音が同時に鳴っても音割れしないように音量を分散スケーリング
-      const polyAttenuation = activeCount > 1 ? 1 / Math.sqrt(activeCount) : 1;
-
-      for (let i = 0; i < MAX_VOICES; i++) {
-        const voice = synthVoices[i];
-        if (i < activeCount) {
-          const note = detectedNotes[i];
-          const targetFreq = pitchSnapSelect.value === 'quantize'
-            ? midiToFreq(Math.round(note.midi))
-            : note.freq;
-
-          // 強いピーク音ほど少し大きめに鳴らす
-          const relWeight = 0.55 + 0.45 * (note.relStrength ?? 1);
-          const targetGain = userVol * waveScale * polyAttenuation * relWeight;
-
-          voice.osc.frequency.setTargetAtTime(targetFreq, now, 0.02);
-          voice.gain.gain.setTargetAtTime(targetGain, now, 0.025);
-        } else {
-          // 使われていないボイスは滑らかにミュート
-          voice.gain.gain.setTargetAtTime(0, now, 0.035);
-        }
-      }
-    }
-
-    // 高解像度FFTスペクトルによる複数周波数（マルチピッチ）同時検出
-    function detectMultiplePitches(timeBuf, freqBuf, sampleRate, maxVoices) {
-      // 1. 全体の入力音量(RMS)チェック
-      let rms = 0;
-      for (let i = 0; i < timeBuf.length; i++) {
-        const val = timeBuf[i];
-        rms += val * val;
-      }
-      rms = Math.sqrt(rms / timeBuf.length);
-
-      if (rms < 0.012) {
-        return { notes: [], rms };
-      }
-
-      const fftSize = analyser.fftSize;
-      const binWidth = sampleRate / fftSize;
-
-      // 人間の声・楽器の基本音域 (75Hz 〜 1250Hz) のビン範囲
-      const minBin = Math.max(2, Math.floor(75 / binWidth));
-      const maxBin = Math.min(freqBuf.length - 3, Math.ceil(1250 / binWidth));
-
-      // リニア振幅スペクトルに変換
-      const mags = new Float32Array(maxBin + 2);
-      let maxMag = 0;
-      for (let i = minBin - 1; i <= maxBin + 1; i++) {
-        const db = freqBuf[i];
-        // dBが小さすぎるノイズフロアをカット
-        const mag = db > -82 ? Math.pow(10, db / 20) : 0;
-        mags[i] = mag;
-        if (mag > maxMag) maxMag = mag;
-      }
-
-      if (maxMag <= 0) {
-        return { notes: [], rms };
-      }
-
-      // 2. スペクトル上のローカルピーク（山）をすべて抽出＋放物線補間で精密周波数算出
-      const rawPeaks = [];
-      for (let i = minBin; i <= maxBin; i++) {
-        const m = mags[i];
-        if (m > maxMag * 0.16 && m >= mags[i - 1] && m >= mags[i + 1]) {
-          // 放物線補間（サブビン精度）
-          const alpha = mags[i - 1];
-          const beta = mags[i];
-          const gamma = mags[i + 1];
-          const denom = alpha - 2 * beta + gamma;
-          const delta = denom !== 0 ? (0.5 * (alpha - gamma)) / denom : 0;
-          const exactBin = i + Math.max(-0.5, Math.min(0.5, delta));
-          const freq = exactBin * binWidth;
-          const midi = freqToMidi(freq);
-
-          rawPeaks.push({
-            freq,
-            midi,
-            magnitude: m,
-            relStrength: m / maxMag
-          });
-        }
-      }
-
-      // 振幅が大きい順にソート
-      rawPeaks.sort((a, b) => b.magnitude - a.magnitude);
-
-      // 3. 倍音（2倍音・3倍音・4倍音）の重複を除外しつつ、独立した和音・複数音程を選別
-      const selected = [];
-      for (const peak of rawPeaks) {
-        if (selected.length >= maxVoices) break;
-
-        let isDuplicateOrHarmonic = false;
-        for (const existing of selected) {
-          // 同じ音（半音0.65以内）の重複を除外
-          if (Math.abs(peak.midi - existing.midi) < 0.65) {
-            isDuplicateOrHarmonic = true;
-            break;
-          }
-
-          // すでに選ばれた低い音の整数倍音（2倍・3倍・4倍・5倍）になっている場合は
-          // 単音の倍音成分とみなして除外（ただし非常に強い独立音は許容）
-          if (peak.freq > existing.freq) {
-            const ratio = peak.freq / existing.freq;
-            const nearestHarmonic = Math.round(ratio);
-            if (nearestHarmonic >= 2 && nearestHarmonic <= 5) {
-              const centsDiff = Math.abs(1200 * Math.log2(ratio / nearestHarmonic));
-              if (centsDiff < 38 && peak.magnitude < existing.magnitude * 0.85) {
-                isDuplicateOrHarmonic = true;
-                break;
-              }
-            }
-          }
-        }
-
-        if (!isDuplicateOrHarmonic) {
-          const info = getNoteInfo(peak.midi);
-          selected.push({
-            midi: peak.midi,
-            freq: peak.freq,
-            cents: info.cents,
-            magnitude: peak.magnitude,
-            relStrength: peak.relStrength
-          });
-        }
-      }
-
-      // 音程が低い順（ベース音〜高音パート）に並べて色とボイス割り当てを安定させる
-      selected.sort((a, b) => a.midi - b.midi);
-
-      return { notes: selected, rms };
-    }
-
-    // マイク起動処理
-    async function startMicrophone() {
-      hideMessage();
-      stopAll();
+    // マイク起動（エコーキャンセル＋ボーカル帯域バンドパスフィルタ）
+    async function enableMicrophone() {
+      await ensureAudioContext();
+      if (isMicActive && micStream) return true;
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        overlayTitle.textContent = 'このプレビュー環境ではマイクが制限されています';
-        overlayDesc.textContent = '「ハモリデモで試す」ボタンを押すと、複数音程の同時描画と和音シンセ再生を体験できます。';
-        showMessage('プレビュー環境の制限によりマイクが利用できません。「ハモリデモ」でお試しください。', 'error');
-        return;
+        micToggleBtn.textContent = '🎤 マイク制限環境';
+        micToggleBtn.className = 'px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-slate-400 text-xs sm:text-sm font-bold rounded-xl';
+        showMessage('プレビュー環境の制限によりマイクが利用できません。MIDIバー表示とドラム・楽器再生はそのまま動作します！', 'info');
+        return false;
       }
 
       try {
@@ -492,127 +1067,656 @@
           video: false
         });
 
-        await ensureAudioAndPolySynth();
-
-        // マイク音声は解析用analyserにのみ接続（スピーカー出力へは一切繋がずコピーしない）
         const source = audioCtx.createMediaStreamSource(micStream);
-        analyser = audioCtx.createAnalyser();
-        // 複数音程の解像度を高めるためfftSizeを8192に設定
-        analyser.fftSize = 8192;
-        analyser.smoothingTimeConstant = 0.55;
-        source.connect(analyser);
 
-        timeDataBuffer = new Float32Array(analyser.fftSize);
-        freqDataBuffer = new Float32Array(analyser.frequencyBinCount);
+        const highpass = audioCtx.createBiquadFilter();
+        highpass.type = 'highpass';
+        highpass.frequency.setValueAtTime(95, audioCtx.currentTime);
+        highpass.Q.setValueAtTime(0.7, audioCtx.currentTime);
 
-        isDemoMode = false;
-        isRunning = true;
-        startOverlay.classList.add('hidden');
-        updateControlButtons();
-        showMessage('複数音程測定中：最大' + maxVoicesSelect.value + '音を同時検出して描画＆和音シンセ再生します（イヤホン推奨）。', 'info');
-        loop();
+        const lowpass = audioCtx.createBiquadFilter();
+        lowpass.type = 'lowpass';
+        lowpass.frequency.setValueAtTime(1300, audioCtx.currentTime);
+        lowpass.Q.setValueAtTime(0.7, audioCtx.currentTime);
+
+        micAnalyser = audioCtx.createAnalyser();
+        micAnalyser.fftSize = 4096;
+        micAnalyser.smoothingTimeConstant = 0.35;
+
+        source.connect(highpass);
+        highpass.connect(lowpass);
+        lowpass.connect(micAnalyser);
+
+        micTimeBuf = new Float32Array(micAnalyser.fftSize);
+        micFreqBuf = new Float32Array(micAnalyser.frequencyBinCount);
+        isMicActive = true;
+
+        micToggleBtn.textContent = '🎤 マイクON (エコー対策済)';
+        micToggleBtn.className = 'px-3.5 py-2.5 bg-emerald-500 text-slate-950 text-xs sm:text-sm font-black rounded-xl shadow-md transition';
+        return true;
       } catch (err) {
-        console.error('マイクエラー:', err);
-        overlayTitle.textContent = 'マイクへのアクセスが許可されませんでした';
-        overlayDesc.textContent = 'ブラウザのマイク権限を許可するか、「ハモリデモで試す」ボタンで動作確認ができます。';
-        showMessage('マイクにアクセスできませんでした。権限設定を確認するか「ハモリデモ」をご利用ください。', 'error');
+        console.warn('マイク取得失敗:', err);
+        micToggleBtn.textContent = '🎤 マイク未許可';
+        micToggleBtn.className = 'px-3.5 py-2.5 bg-rose-950/60 border border-rose-500/40 text-rose-300 text-xs sm:text-sm font-bold rounded-xl';
+        showMessage('マイクが許可されませんでした。ブラウザのマイク権限を許可するとあなたの声の採点が有効になります。', 'error');
+        return false;
       }
     }
 
-    // ハモリデモモード起動（複数パートの同時進行を再現）
-    async function startDemoMode() {
-      hideMessage();
-      stopAll();
-
-      try {
-        await ensureAudioAndPolySynth();
-      } catch (err) {
-        console.warn('AudioContext初期化待機:', err);
+    // エコー＆ノイズを除去した上で「周りの1番でかい音（自分の声）」を認識
+    function detectCleanDominantPitchFromMic(currentTime) {
+      if (!isMicActive || !micAnalyser || !micTimeBuf || !micFreqBuf || !audioCtx) {
+        return { midi: null, freq: 0, effectiveLevel: 0, echoSuppressed: false };
       }
 
-      isDemoMode = true;
-      isRunning = true;
+      micAnalyser.getFloatTimeDomainData(micTimeBuf);
+      let rms = 0;
+      for (let i = 0; i < micTimeBuf.length; i++) {
+        const val = micTimeBuf[i];
+        rms += val * val;
+      }
+      rms = Math.sqrt(rms / micTimeBuf.length);
+
+      const gateLevel = Number(noiseGateSlider.value);
+      const minRmsThreshold = 0.006 + gateLevel * 0.0032;
+
+      if (rms < minRmsThreshold) {
+        return { midi: null, freq: 0, effectiveLevel: 0, echoSuppressed: false };
+      }
+
+      micAnalyser.getFloatFrequencyData(micFreqBuf);
+
+      let hasRefSignal = false;
+      if (isAecEnabled && isPlaying && speakerRefAnalyser && speakerRefFreqBuf) {
+        speakerRefAnalyser.getFloatFrequencyData(speakerRefFreqBuf);
+        hasRefSignal = true;
+      }
+
+      const sampleRate = audioCtx.sampleRate;
+      const binWidth = sampleRate / micAnalyser.fftSize;
+      const minBin = Math.max(2, Math.floor(80 / binWidth));
+      const maxBin = Math.min(micFreqBuf.length - 3, Math.ceil(1150 / binWidth));
+
+      const cleanMags = new Float32Array(maxBin + 2);
+      let maxCleanMag = 0;
+      let totalRawMag = 0;
+      let totalCleanMag = 0;
+      const minDbFloor = -78 + gateLevel * 2.2;
+
+      for (let i = minBin - 1; i <= maxBin + 1; i++) {
+        const micDb = micFreqBuf[i];
+        if (micDb <= minDbFloor) continue;
+
+        const micMag = Math.pow(10, micDb / 20);
+        totalRawMag += micMag;
+
+        let cleanMag = micMag;
+        if (hasRefSignal) {
+          const refDb = Math.max(
+            speakerRefFreqBuf[i - 1] ?? -120,
+            speakerRefFreqBuf[i] ?? -120,
+            speakerRefFreqBuf[i + 1] ?? -120
+          );
+          if (refDb > -75) {
+            const refMag = Math.pow(10, refDb / 20);
+            const echoEstimate = refMag * 0.42;
+            cleanMag = Math.max(0, micMag - echoEstimate);
+          }
+        }
+
+        cleanMags[i] = cleanMag;
+        totalCleanMag += cleanMag;
+        if (cleanMag > maxCleanMag) {
+          maxCleanMag = cleanMag;
+        }
+      }
+
+      const echoSuppressed = hasRefSignal && totalRawMag > 0 && (totalCleanMag / totalRawMag) < 0.25;
+      if (maxCleanMag <= 0 || echoSuppressed) {
+        return { midi: null, freq: 0, effectiveLevel: 0, echoSuppressed };
+      }
+
+      let bestBin = -1;
+      let peakVal = 0;
+      for (let i = minBin; i <= maxBin; i++) {
+        const m = cleanMags[i];
+        if (m > peakVal && m >= cleanMags[i - 1] && m >= cleanMags[i + 1]) {
+          peakVal = m;
+          bestBin = i;
+        }
+      }
+
+      if (bestBin === -1) {
+        return { midi: null, freq: 0, effectiveLevel: 0, echoSuppressed: false };
+      }
+
+      const alpha = cleanMags[bestBin - 1];
+      const beta = cleanMags[bestBin];
+      const gamma = cleanMags[bestBin + 1];
+      const denom = alpha - 2 * beta + gamma;
+      const delta = denom !== 0 ? (0.5 * (alpha - gamma)) / denom : 0;
+      let freq = (bestBin + Math.max(-0.5, Math.min(0.5, delta))) * binWidth;
+
+      const halfBin = Math.round((freq / 2) / binWidth);
+      if (halfBin >= minBin && cleanMags[halfBin] > peakVal * 0.35) {
+        freq = freq / 2;
+      }
+
+      let detectedMidi = freqToMidi(freq);
+
+      if (lastValidMicMidi !== null && (currentTime - lastValidMicTime) < 0.25) {
+        const jump = detectedMidi - lastValidMicMidi;
+        if (Math.abs(jump - 12) < 1.2) {
+          detectedMidi -= 12;
+          freq /= 2;
+        } else if (Math.abs(jump + 12) < 1.2) {
+          detectedMidi += 12;
+          freq *= 2;
+        }
+      }
+
+      lastValidMicMidi = detectedMidi;
+      lastValidMicTime = currentTime;
+
+      const effectiveLevel = Math.min(1, rms * (totalRawMag > 0 ? totalCleanMag / totalRawMag : 1) * 4.5);
+
+      return {
+        midi: detectedMidi,
+        freq,
+        effectiveLevel,
+        echoSuppressed: false
+      };
+    }
+
+    // 内蔵バンド構成MIDIデモ曲（メロディ + ハモリ + ベース + リアルドラムパターンCh.10）
+    function buildDemoMidiData() {
+      const notes = [];
+      // Track 0: メインメロディ (Program 73: Flute)
+      const melody = [
+        { m: 60, s: 1.0, d: 0.45, v: 0.95 }, { m: 60, s: 1.5, d: 0.45, v: 0.9 },
+        { m: 67, s: 2.0, d: 0.45, v: 0.98 }, { m: 67, s: 2.5, d: 0.45, v: 0.92 },
+        { m: 69, s: 3.0, d: 0.45, v: 1.0 },  { m: 69, s: 3.5, d: 0.45, v: 0.95 },
+        { m: 67, s: 4.0, d: 0.9,  v: 0.95 },
+        { m: 65, s: 5.0, d: 0.45, v: 0.92 }, { m: 65, s: 5.5, d: 0.45, v: 0.88 },
+        { m: 64, s: 6.0, d: 0.45, v: 0.92 }, { m: 64, s: 6.5, d: 0.45, v: 0.88 },
+        { m: 62, s: 7.0, d: 0.45, v: 0.9 },  { m: 62, s: 7.5, d: 0.45, v: 0.85 },
+        { m: 60, s: 8.0, d: 0.95, v: 0.95 },
+        { m: 67, s: 9.0, d: 0.45, v: 0.95 }, { m: 67, s: 9.5, d: 0.45, v: 0.9 },
+        { m: 65, s: 10.0, d: 0.45, v: 0.92 }, { m: 65, s: 10.5, d: 0.45, v: 0.88 },
+        { m: 64, s: 11.0, d: 0.45, v: 0.92 }, { m: 64, s: 11.5, d: 0.45, v: 0.88 },
+        { m: 62, s: 12.0, d: 0.95, v: 0.95 }
+      ];
+      for (const n of melody) {
+        notes.push({ midi: n.m, start: n.s, end: n.s + n.d, velocity: n.v, channel: 0, track: 0, program: 73, isDrum: false });
+      }
+
+      // Track 1: ハモリ・コード (Program 48: Strings)
+      const chords = [
+        { midis: [52, 55], s: 1.0, d: 1.9, v: 0.55 },
+        { midis: [53, 57], s: 3.0, d: 0.95, v: 0.6 },
+        { midis: [52, 55], s: 4.0, d: 0.95, v: 0.55 },
+        { midis: [50, 53], s: 5.0, d: 0.95, v: 0.55 },
+        { midis: [48, 52], s: 6.0, d: 0.95, v: 0.55 },
+        { midis: [47, 50], s: 7.0, d: 0.95, v: 0.55 },
+        { midis: [48, 52], s: 8.0, d: 0.95, v: 0.6 },
+        { midis: [52, 55], s: 9.0, d: 0.95, v: 0.55 },
+        { midis: [50, 53], s: 10.0, d: 0.95, v: 0.55 },
+        { midis: [48, 52], s: 11.0, d: 0.95, v: 0.55 },
+        { midis: [47, 50, 55], s: 12.0, d: 0.95, v: 0.6 }
+      ];
+      for (const c of chords) {
+        for (const m of c.midis) {
+          notes.push({ midi: m, start: c.s, end: c.s + c.d, velocity: c.v, channel: 1, track: 1, program: 48, isDrum: false });
+        }
+      }
+
+      // Track 2: ベースライン (Program 33: Electric Bass)
+      const bass = [
+        { m: 48, s: 1.0, d: 0.9 }, { m: 48, s: 2.0, d: 0.9 },
+        { m: 41, s: 3.0, d: 0.9 }, { m: 48, s: 4.0, d: 0.9 },
+        { m: 43, s: 5.0, d: 0.9 }, { m: 48, s: 6.0, d: 0.9 },
+        { m: 43, s: 7.0, d: 0.9 }, { m: 48, s: 8.0, d: 0.9 },
+        { m: 48, s: 9.0, d: 0.9 }, { m: 43, s: 10.0, d: 0.9 },
+        { m: 48, s: 11.0, d: 0.9 }, { m: 43, s: 12.0, d: 0.9 }
+      ];
+      for (const b of bass) {
+        notes.push({ midi: b.m, start: b.s, end: b.s + b.d, velocity: 0.72, channel: 2, track: 2, program: 33, isDrum: false });
+      }
+
+      // Track 3: ドラムトラック (Channel 9 = GM Ch.10 8ビートパターン: Kick 36, Snare 38, HiHat 42, Crash 49)
+      let drumCount = 0;
+      for (let t = 1.0; t < 13.0; t += 0.25) {
+        const beatPos = Math.round((t - 1.0) * 4) % 8; // 0〜7 (8分音符単位)
+        // ハイハットは全8分音符で刻む
+        notes.push({ midi: 42, start: t, end: t + 0.1, velocity: beatPos % 2 === 0 ? 0.75 : 0.45, channel: 9, track: 3, program: 0, isDrum: true });
+        drumCount++;
+
+        // 小節頭(t=1.0, 5.0, 9.0)はクラッシュシンバル
+        if (Math.abs((t - 1.0) % 4.0) < 0.01) {
+          notes.push({ midi: 49, start: t, end: t + 0.4, velocity: 0.85, channel: 9, track: 3, program: 0, isDrum: true });
+          drumCount++;
+        }
+
+        // キック (0拍目と4.5拍目)
+        if (beatPos === 0 || beatPos === 3 || beatPos === 4) {
+          notes.push({ midi: 36, start: t, end: t + 0.15, velocity: 0.95, channel: 9, track: 3, program: 0, isDrum: true });
+          drumCount++;
+        }
+        // スネア (2拍目と6拍目)
+        if (beatPos === 2 || beatPos === 6) {
+          notes.push({ midi: 38, start: t, end: t + 0.15, velocity: 0.9, channel: 9, track: 3, program: 0, isDrum: true });
+          drumCount++;
+        }
+      }
+
+      notes.sort((a, b) => a.start - b.start);
+      return {
+        notes,
+        tracks: [
+          { index: 0, name: 'Flute (主旋律)', noteCount: melody.length, isDrumTrack: false, program: 73 },
+          { index: 1, name: 'Strings (和音)', noteCount: 23, isDrumTrack: false, program: 48 },
+          { index: 2, name: 'Bass (ベース)', noteCount: bass.length, isDrumTrack: false, program: 33 },
+          { index: 3, name: 'Drums (Ch.10)', noteCount: drumCount, isDrumTrack: true, program: 0 }
+        ],
+        duration: 14.0
+      };
+    }
+
+    // MIDIファイル読み込み処理
+    midiFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      stopPlayback(false);
+      await ensureAudioContext();
+
+      try {
+        const arrayBuf = await file.arrayBuffer();
+        const parsed = parseStandardMidiFile(arrayBuf);
+
+        if (parsed.notes.length === 0) {
+          throw new Error('MIDIファイル内に音符データが見つかりませんでした。');
+        }
+
+        parsedMidiNotes = parsed.notes;
+        songDuration = parsed.duration;
+        trackTitle.textContent = `🎹 ${file.name} (${parsed.notes.length}ノート)`;
+
+        setupTrackConfigs(parsed.tracks);
+        fitViewRangeToSongImmediately();
+
+        playbackOffset = 0;
+        userSingMap.clear();
+        totalTargetFrames = 0;
+        matchedFrames = 0;
+        lastValidMicMidi = null;
+        seekSlider.disabled = false;
+        seekSlider.value = 0;
+        trackTimeDisplay.textContent = `00:00 / ${formatTime(songDuration)}`;
+
+        startOverlay.classList.add('hidden');
+        await enableMicrophone();
+        startPlayback();
+        showMessage(`「${file.name}」を読み込みました！ドラム(Ch.10)はそのままドラム音源で鳴り、楽器パートはカラオケバーで採点できます！`, 'success');
+      } catch (err) {
+        console.error('MIDIパースエラー:', err);
+        showMessage(err.message || 'MIDIファイルの読み込みに失敗しました。', 'error');
+      }
+    });
+
+    // デモ曲ボタン
+    demoModeBtn.addEventListener('click', async () => {
+      stopPlayback(false);
+      await ensureAudioContext();
+
+      const demo = buildDemoMidiData();
+      parsedMidiNotes = demo.notes;
+      songDuration = demo.duration;
+      trackTitle.textContent = '🥁 バンド構成MIDIデモ曲 (主旋律＋和音＋ベース＋ドラム)';
+
+      setupTrackConfigs(demo.tracks);
+      fitViewRangeToSongImmediately();
+
+      playbackOffset = 0;
+      userSingMap.clear();
+      totalTargetFrames = 0;
+      matchedFrames = 0;
+      lastValidMicMidi = null;
+      seekSlider.disabled = false;
+      seekSlider.value = 0;
+      trackTimeDisplay.textContent = `00:00 / ${formatTime(songDuration)}`;
+
       startOverlay.classList.add('hidden');
-      updateControlButtons();
-      showMessage('ハモリデモ稼働中：主旋律＋3度上＋5度上の複数音程を同時描画＆和音シンセで再生しています。', 'info');
+      await enableMicrophone();
+      startPlayback();
+      showMessage('ドラム＋ベース＋和音＋主旋律を再生中！下部のトラックミキサーで主旋律をミュートすると本格カラオケ練習もできます！', 'info');
+    });
+
+    function fitViewRangeToSongImmediately() {
+      const barNotes = parsedMidiNotes.filter(n => !n.isDrum && isTrackShownOnBar(n.track));
+      const targetList = barNotes.length > 0 ? barNotes : parsedMidiNotes.filter(n => !n.isDrum);
+      if (targetList.length === 0) return;
+
+      let minM = 127;
+      let maxM = 0;
+      for (const n of targetList) {
+        if (n.midi < minM) minM = n.midi;
+        if (n.midi > maxM) maxM = n.midi;
+      }
+      targetMinMidi = Math.max(24, minM - 5);
+      targetMaxMidi = Math.min(108, Math.max(targetMinMidi + 24, maxM + 5));
+      viewMinMidi = targetMinMidi;
+      viewMaxMidi = targetMaxMidi;
+    }
+
+    function getCurrentPlaybackTime() {
+      if (!isPlaying || !audioCtx) return playbackOffset;
+      return Math.min(songDuration, playbackOffset + (audioCtx.currentTime - playbackStartCtxTime));
+    }
+
+    function resetDrumPointerForTime(t) {
+      nextDrumTriggerIdx = 0;
+      while (nextDrumTriggerIdx < parsedMidiNotes.length && parsedMidiNotes[nextDrumTriggerIdx].start < t - 0.01) {
+        nextDrumTriggerIdx++;
+      }
+    }
+
+    // カラオケ再生開始（最大36ボイスポリフォニックMIDIシンセ＋ドラムトリガー起動）
+    async function startPlayback() {
+      if (parsedMidiNotes.length === 0) return;
+      await ensureAudioContext();
+
+      if (playbackOffset >= songDuration - 0.05) {
+        playbackOffset = 0;
+        userSingMap.clear();
+        totalTargetFrames = 0;
+        matchedFrames = 0;
+      }
+
+      resetDrumPointerForTime(playbackOffset);
+
+      synthMasterFilter = audioCtx.createBiquadFilter();
+      synthMasterFilter.type = 'lowpass';
+      synthMasterFilter.frequency.setValueAtTime(3000, audioCtx.currentTime);
+
+      synthMasterCompressor = audioCtx.createDynamicsCompressor();
+      synthMasterCompressor.threshold.setValueAtTime(-16, audioCtx.currentTime);
+      synthMasterCompressor.knee.setValueAtTime(10, audioCtx.currentTime);
+      synthMasterCompressor.ratio.setValueAtTime(5, audioCtx.currentTime);
+      synthMasterCompressor.attack.setValueAtTime(0.005, audioCtx.currentTime);
+      synthMasterCompressor.release.setValueAtTime(0.08, audioCtx.currentTime);
+
+      synthMasterFilter.connect(synthMasterCompressor);
+      synthMasterCompressor.connect(audioCtx.destination);
+      synthMasterCompressor.connect(speakerRefAnalyser);
+
+      synthVoices = [];
+      for (let i = 0; i < MAX_POLY_VOICES; i++) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        gain.gain.setValueAtTime(0, audioCtx.currentTime);
+
+        osc.connect(gain);
+        gain.connect(synthMasterFilter);
+        osc.start();
+        synthVoices.push({ osc, gain, currentWave: 'triangle' });
+      }
+
+      playbackStartCtxTime = audioCtx.currentTime;
+      isPlaying = true;
+      updatePlayButtonUI();
       loop();
     }
 
-    // 停止処理
-    function stopAll() {
-      isRunning = false;
-      isDemoMode = false;
+    // カラオケ再生一時停止
+    function stopPlayback(keepOffset = true) {
+      if (isPlaying && keepOffset) {
+        playbackOffset = getCurrentPlaybackTime();
+      }
+      isPlaying = false;
+      echoStatusBadge.classList.add('hidden');
+      echoStatusBadge.classList.remove('flex');
+      drumHitBadge.classList.add('hidden');
+      drumHitBadge.classList.remove('flex');
+
       if (animFrameId) {
         cancelAnimationFrame(animFrameId);
         animFrameId = null;
-      }
-      if (micStream) {
-        micStream.getTracks().forEach(t => {
-          try { t.stop(); } catch (_) {}
-        });
-        micStream = null;
       }
       if (synthVoices.length > 0) {
         for (const v of synthVoices) {
           try { v.osc.stop(); } catch (_) {}
           try { v.osc.disconnect(); } catch (_) {}
-          try { v.filter.disconnect(); } catch (_) {}
           try { v.gain.disconnect(); } catch (_) {}
         }
         synthVoices = [];
       }
-      if (audioCtx) {
-        try { audioCtx.close(); } catch (_) {}
-        audioCtx = null;
+      if (synthMasterFilter) {
+        try { synthMasterFilter.disconnect(); } catch (_) {}
+        synthMasterFilter = null;
       }
-      analyser = null;
-      volumeBar.style.width = '0%';
-      updateControlButtons();
+      if (synthMasterCompressor) {
+        try { synthMasterCompressor.disconnect(); } catch (_) {}
+        synthMasterCompressor = null;
+      }
+      updatePlayButtonUI();
     }
 
-    // ボタン表示更新
-    function updateControlButtons() {
-      if (isRunning && !isDemoMode) {
-        toggleBtn.textContent = '⏹ 測定ストップ';
-        toggleBtn.className = 'px-5 py-2.5 bg-rose-600 hover:bg-rose-500 active:scale-95 text-white text-sm font-extrabold rounded-xl shadow-md transition';
+    function updatePlayButtonUI() {
+      if (isPlaying) {
+        playPauseBtn.textContent = '⏸ 一時停止';
+        playPauseBtn.className = 'px-5 py-2.5 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 text-sm font-black rounded-xl shadow-md transition';
       } else {
-        toggleBtn.textContent = '🎤 測定スタート';
-        toggleBtn.className = 'px-5 py-2.5 bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-slate-950 text-sm font-extrabold rounded-xl shadow-md transition';
-      }
-
-      if (isDemoMode) {
-        demoToggleBtn.textContent = '⏹ デモ停止';
-        demoToggleBtn.className = 'px-4 py-2.5 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 text-xs sm:text-sm font-extrabold rounded-xl transition';
-      } else {
-        demoToggleBtn.textContent = '🎵 ハモリデモ';
-        demoToggleBtn.className = 'px-4 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 active:scale-95 text-slate-200 text-xs sm:text-sm font-bold rounded-xl transition';
+        playPauseBtn.textContent = '▶ カラオケ再生';
+        playPauseBtn.className = 'px-5 py-2.5 bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-slate-950 text-sm font-black rounded-xl shadow-md transition';
       }
     }
 
-    // 表示レンジの更新（複数音の最低音・最高音に自動追従）
-    function updateViewRange(notes) {
-      const mode = rangeSelect.value;
-      if (mode === 'low') {
-        targetMinMidi = 40; // E2
-        targetMaxMidi = 67; // G4
-      } else if (mode === 'mid') {
-        targetMinMidi = 45; // A2
-        targetMaxMidi = 72; // C5
-      } else if (mode === 'high') {
-        targetMinMidi = 48; // C3
-        targetMaxMidi = 79; // G5
-      } else if (notes && notes.length > 0) {
-        const lowest = notes[0].midi;
-        const highest = notes[notes.length - 1].midi;
-        const span = Math.max(24, Math.ceil(highest - lowest + 10));
+    // メインループ
+    function loop() {
+      if (!isPlaying) return;
 
-        if (lowest < targetMinMidi + 2.5) {
-          targetMinMidi = Math.max(28, Math.floor(lowest - 5));
-          targetMaxMidi = Math.max(targetMinMidi + span, targetMaxMidi);
+      const currentTime = getCurrentPlaybackTime();
+      const shift = Number(octaveShiftSelect.value);
+      const waveMode = synthWaveModeSelect.value;
+
+      if (currentTime >= songDuration) {
+        stopPlayback(false);
+        playbackOffset = songDuration;
+        seekSlider.value = 1000;
+        trackTimeDisplay.textContent = `${formatTime(songDuration)} / ${formatTime(songDuration)}`;
+        drawKaraokeScreen(songDuration);
+        const finalPct = totalTargetFrames > 0 ? Math.round((matchedFrames / totalTargetFrames) * 100) : 0;
+        showMessage(`演奏終了！今回のMIDI 1音一致スコア: ${finalPct}%`, 'success');
+        return;
+      }
+
+      seekSlider.value = Math.round((currentTime / songDuration) * 1000);
+      trackTimeDisplay.textContent = `${formatTime(currentTime)} / ${formatTime(songDuration)}`;
+
+      // 1. ドラム(Ch.10)のワンショット発音トリガー処理（ミュート・ソロ設定も反映）
+      while (nextDrumTriggerIdx < parsedMidiNotes.length && parsedMidiNotes[nextDrumTriggerIdx].start <= currentTime) {
+        const dn = parsedMidiNotes[nextDrumTriggerIdx];
+        if (dn.isDrum && isTrackAudible(dn.track)) {
+          triggerSynthDrum(dn.midi, dn.velocity);
+          lastDrumHitTime = currentTime;
         }
-        if (highest > targetMaxMidi - 2.5) {
-          targetMaxMidi = Math.min(96, Math.ceil(highest + 5));
-          targetMinMidi = Math.min(targetMaxMidi - span, targetMinMidi);
+        nextDrumTriggerIdx++;
+      }
+
+      if (isDrumSoundOn && (currentTime - lastDrumHitTime) < 0.14) {
+        drumHitBadge.classList.remove('hidden');
+        drumHitBadge.classList.add('flex');
+      } else {
+        drumHitBadge.classList.add('hidden');
+        drumHitBadge.classList.remove('flex');
+      }
+
+      // 2. 現在時刻に鳴っているメロディ・楽器ノート一覧を抽出
+      const audibleMelodicNotes = [];
+      const barTargetMidiMap = new Map();
+
+      for (let i = 0; i < parsedMidiNotes.length; i++) {
+        const n = parsedMidiNotes[i];
+        if (n.start > currentTime) break;
+        if (n.end < currentTime) continue;
+
+        if (!n.isDrum) {
+          const shiftedMidi = n.midi + shift;
+          const wave = waveMode === 'auto' ? getGmInstrumentProfile(n.program).wave : waveMode;
+
+          // 音声再生対象（トラックミュート/ソロ反映）
+          if (isTrackAudible(n.track)) {
+            audibleMelodicNotes.push({
+              midi: shiftedMidi,
+              freq: midiToFreq(shiftedMidi),
+              velocity: n.velocity,
+              wave
+            });
+          }
+
+          // カラオケバー表示・採点対象（バーONのトラックのみ）
+          if (isTrackShownOnBar(n.track)) {
+            const prev = barTargetMidiMap.get(shiftedMidi);
+            if (!prev || n.velocity > prev.velocity) {
+              barTargetMidiMap.set(shiftedMidi, { midi: shiftedMidi, velocity: n.velocity });
+            }
+          }
+        }
+      }
+
+      // 楽器シンセサイザーの更新（GM音色自動判別＋ベロシティ反映）
+      if (synthVoices.length > 0 && audioCtx) {
+        const now = audioCtx.currentTime;
+        const masterVol = Number(masterVolSlider.value) / 100;
+        audibleMelodicNotes.sort((a, b) => b.velocity - a.velocity);
+        const activeCount = isGuideSynthOn ? Math.min(MAX_POLY_VOICES, audibleMelodicNotes.length) : 0;
+        const polyScale = activeCount > 1 ? 1 / Math.sqrt(activeCount) : 1;
+
+        for (let i = 0; i < MAX_POLY_VOICES; i++) {
+          const voice = synthVoices[i];
+          if (i < activeCount) {
+            const note = audibleMelodicNotes[i];
+            if (voice.currentWave !== note.wave) {
+              voice.osc.type = note.wave;
+              voice.currentWave = note.wave;
+            }
+            const gainVal = masterVol * 0.25 * note.velocity * polyScale;
+            voice.osc.frequency.setTargetAtTime(note.freq, now, 0.01);
+            voice.gain.gain.setTargetAtTime(gainVal, now, 0.015);
+          } else {
+            voice.gain.gain.setTargetAtTime(0, now, 0.02);
+          }
+        }
+      }
+
+      // 3. エコー＆ノイズ除去後のマイク最大音検出
+      const micResult = detectCleanDominantPitchFromMic(currentTime);
+      const volPercent = Math.min(100, Math.round(micResult.effectiveLevel * 100));
+      volumeBar.style.width = `${volPercent}%`;
+
+      if (micResult.echoSuppressed) {
+        echoStatusBadge.classList.remove('hidden');
+        echoStatusBadge.classList.add('flex');
+      } else {
+        echoStatusBadge.classList.add('hidden');
+        echoStatusBadge.classList.remove('flex');
+      }
+
+      // 4. 判定ロジック：採点対象MIDIノートのうち「どれか1つでも合っていればHIT」！
+      const targetBarNotes = Array.from(barTargetMidiMap.values());
+      let isHit = false;
+      const frameIdx = Math.floor(currentTime / STEP_SEC);
+
+      if (micResult.midi !== null) {
+        if (targetBarNotes.length > 0) {
+          for (const gNote of targetBarNotes) {
+            const diff = Math.abs(micResult.midi - gNote.midi);
+            const octaveModDiff = Math.abs(((micResult.midi - gNote.midi + 6) % 12) - 6);
+            if (diff <= 1.15 || octaveModDiff <= 0.95) {
+              isHit = true;
+              break;
+            }
+          }
+        }
+        userSingMap.set(frameIdx, {
+          time: currentTime,
+          midi: micResult.midi,
+          isHit
+        });
+      }
+
+      if (targetBarNotes.length > 0) {
+        totalTargetFrames++;
+        if (isHit) matchedFrames++;
+      }
+
+      // ヘッダー表示更新
+      guideHeaderLabel.textContent = `🎹 採点対象MIDI (${targetBarNotes.length}音)`;
+      if (targetBarNotes.length > 0) {
+        const sortedNames = [...targetBarNotes]
+          .sort((a, b) => a.midi - b.midi)
+          .map(n => getNoteInfo(n.midi).name);
+        guideNoteDisplay.textContent = sortedNames.join(' ');
+      } else {
+        guideNoteDisplay.textContent = '--';
+      }
+
+      if (micResult.midi !== null) {
+        const mInfo = getNoteInfo(micResult.midi);
+        micNoteDisplay.textContent = `${mInfo.name} (${mInfo.jpName})`;
+        micNoteDisplay.className = isHit
+          ? 'font-mono-num text-lg sm:text-xl font-black text-emerald-400 leading-tight'
+          : 'font-mono-num text-lg sm:text-xl font-black text-cyan-300 leading-tight';
+      } else {
+        micNoteDisplay.textContent = '--';
+        micNoteDisplay.className = 'font-mono-num text-lg sm:text-xl font-black text-slate-500 leading-tight';
+      }
+
+      if (totalTargetFrames > 0) {
+        const pct = Math.round((matchedFrames / totalTargetFrames) * 100);
+        scoreDisplay.textContent = `${pct} %`;
+      }
+
+      // 表示音域更新
+      const guideMidis = targetBarNotes.map(n => n.midi);
+      updateViewRange(guideMidis, micResult.midi);
+
+      // カラオケ画面描画
+      drawKaraokeScreen(currentTime);
+
+      animFrameId = requestAnimationFrame(loop);
+    }
+
+    function updateViewRange(guideMidis, micMidi) {
+      const mode = rangeSelect.value;
+      if (mode === 'wide') {
+        targetMinMidi = 36; // C2
+        targetMaxMidi = 96; // C7
+      } else if (mode === 'low') {
+        targetMinMidi = 40;
+        targetMaxMidi = 67;
+      } else if (mode === 'mid') {
+        targetMinMidi = 45;
+        targetMaxMidi = 72;
+      } else if (mode === 'high') {
+        targetMinMidi = 48;
+        targetMaxMidi = 79;
+      } else {
+        const all = [...guideMidis];
+        if (micMidi !== null) all.push(micMidi);
+        if (all.length > 0) {
+          const minVal = Math.min(...all);
+          const maxVal = Math.max(...all);
+          if (minVal < targetMinMidi + 2) {
+            targetMinMidi = Math.max(28, Math.floor(minVal - 4));
+            targetMaxMidi = Math.max(targetMinMidi + 28, targetMaxMidi);
+          }
+          if (maxVal > targetMaxMidi - 2) {
+            targetMaxMidi = Math.min(102, Math.ceil(maxVal + 4));
+            targetMinMidi = Math.min(targetMaxMidi - 28, targetMinMidi);
+          }
         }
       }
 
@@ -620,130 +1724,8 @@
       viewMaxMidi += (targetMaxMidi - viewMaxMidi) * 0.12;
     }
 
-    // デモ用：複数パート（主旋律＋ハモリ和音）データ生成
-    function getDemoPolySample(maxVoices) {
-      const t = Date.now() / 1000;
-      // コード進行に沿った3声ハモリ進行 [低音, 中音, 高音, テンション]
-      const chords = [
-        [60, 64, 67, 71], // Cmaj7 (ド・ミ・ソ・シ)
-        [57, 60, 64, 69], // Am7   (ラ・ド・ミ・ラ)
-        [53, 57, 60, 65], // Fmaj7 (ファ・ラ・ド・ファ)
-        [55, 59, 62, 67]  // G6    (ソ・シ・レ・ソ)
-      ];
-      const stepTime = 1.2;
-      const phase = (t % stepTime) / stepTime;
-      const idx = Math.floor(t / stepTime) % chords.length;
-
-      if (phase > 0.88) {
-        return { notes: [], rms: 0.005 };
-      }
-
-      const chord = chords[idx].slice(0, maxVoices);
-      const notes = chord.map((baseMidi, vIdx) => {
-        const vibrato = Math.sin(t * 28 + vIdx) * 0.12;
-        const midi = baseMidi + vibrato;
-        const freq = midiToFreq(midi);
-        const info = getNoteInfo(midi);
-        return {
-          midi,
-          freq,
-          cents: info.cents,
-          magnitude: 1 - vIdx * 0.15,
-          relStrength: 1 - vIdx * 0.15
-        };
-      });
-
-      return { notes, rms: 0.22 + Math.sin(t * 8) * 0.04 };
-    }
-
-    // メインアニメーションループ
-    function loop() {
-      if (!isRunning) return;
-
-      const maxVoices = Number(maxVoicesSelect.value);
-      let detectedNotes = [];
-      let rms = 0;
-
-      if (isDemoMode) {
-        const sample = getDemoPolySample(maxVoices);
-        detectedNotes = sample.notes;
-        rms = sample.rms;
-      } else if (analyser && timeDataBuffer && freqDataBuffer && audioCtx) {
-        analyser.getFloatTimeDomainData(timeDataBuffer);
-        analyser.getFloatFrequencyData(freqDataBuffer);
-        const result = detectMultiplePitches(timeDataBuffer, freqDataBuffer, audioCtx.sampleRate, maxVoices);
-        detectedNotes = result.notes;
-        rms = result.rms;
-      }
-
-      // 音量メーター更新
-      const volPercent = Math.min(100, Math.round(rms * 420));
-      volumeBar.style.width = `${volPercent}%`;
-
-      if (detectedNotes.length > 0) {
-        // 前フレームの近い音程と軽く平滑化してバーのブレを防止
-        const prevNotes = pitchHistory[pitchHistory.length - 1] || [];
-        const smoothedNotes = detectedNotes.map(curr => {
-          let closestPrev = null;
-          let minDiff = 0.85;
-          for (const p of prevNotes) {
-            const diff = Math.abs(curr.midi - p.midi);
-            if (diff < minDiff) {
-              minDiff = diff;
-              closestPrev = p;
-            }
-          }
-          const smoothMidi = closestPrev ? closestPrev.midi * 0.35 + curr.midi * 0.65 : curr.midi;
-          return {
-            ...curr,
-            midi: smoothMidi
-          };
-        });
-
-        // 複数の検出音程をポリフォニックシンセで同時発音
-        updatePolySynthTones(smoothedNotes);
-
-        pitchHistory.push(smoothedNotes);
-
-        // ヘッダーにすべての検出音階を並べて表示 (例: C4 + E4 + G4)
-        const noteNames = smoothedNotes.map(n => getNoteInfo(n.midi).name);
-        noteDisplay.textContent = noteNames.join(' + ');
-
-        // 最も強い（または基準となる）音の周波数・ズレを表示
-        const primary = smoothedNotes.reduce((best, cur) => cur.magnitude > best.magnitude ? cur : best, smoothedNotes[0]);
-        freqDisplay.textContent = smoothedNotes.length > 1
-          ? `${primary.freq.toFixed(1)} Hz 他`
-          : `${primary.freq.toFixed(1)} Hz`;
-
-        const sign = primary.cents > 0 ? '+' : '';
-        centsDisplay.textContent = `${sign}${primary.cents} ct`;
-        centsDisplay.className = Math.abs(primary.cents) <= 15
-          ? 'font-mono-num text-sm sm:text-base font-bold text-emerald-400'
-          : 'font-mono-num text-sm sm:text-base font-bold text-amber-400';
-
-        updateViewRange(smoothedNotes);
-      } else {
-        // 無音時は全シンセボイスをミュート
-        updatePolySynthTones([]);
-
-        pitchHistory.push([]);
-        noteDisplay.textContent = '--';
-        freqDisplay.textContent = '0.0 Hz';
-        centsDisplay.textContent = '0 ct';
-        centsDisplay.className = 'font-mono-num text-sm sm:text-base font-bold text-slate-500';
-        updateViewRange([]);
-      }
-
-      if (pitchHistory.length > MAX_HISTORY) {
-        pitchHistory.shift();
-      }
-
-      drawPitchCanvas();
-      animFrameId = requestAnimationFrame(loop);
-    }
-
-    // カラオケ風マルチ音程バーの描画
-    function drawPitchCanvas() {
+    // カラオケ画面描画（MIDIノートバー群 ＋ 下部ドラムビートインジケーター ＋ マイク歌唱軌跡）
+    function drawKaraokeScreen(currentTime) {
       const width = canvasWrapper.clientWidth;
       const height = canvasWrapper.clientHeight;
       if (width === 0 || height === 0) return;
@@ -763,7 +1745,7 @@
         return height - ((midi - viewMinMidi) / totalSemitones) * height;
       };
 
-      // 1. 横グリッド（各音階レーン）と左側ピアノ鍵盤の描画
+      // 1. ピアノ鍵盤＆横レーン背景
       for (let m = minMidiInt; m <= maxMidiInt; m++) {
         const yCenter = midiToY(m);
         const yTop = yCenter - rowHeight / 2;
@@ -782,41 +1764,30 @@
         }
         ctx.fillRect(leftKeyWidth, yTop, graphWidth, rowHeight);
 
-        ctx.strokeStyle = isC ? 'rgba(56, 189, 248, 0.28)' : 'rgba(51, 65, 85, 0.35)';
-        ctx.lineWidth = isC ? 1.5 : 1;
+        ctx.strokeStyle = isC ? 'rgba(56, 189, 248, 0.25)' : 'rgba(51, 65, 85, 0.3)';
+        ctx.lineWidth = isC ? 1.4 : 0.9;
         ctx.beginPath();
         ctx.moveTo(leftKeyWidth, yTop);
         ctx.lineTo(width, yTop);
         ctx.stroke();
 
         ctx.fillStyle = isSharp ? '#0f172a' : '#1e293b';
-        ctx.fillRect(0, yTop + 0.5, leftKeyWidth - 2, Math.max(1, rowHeight - 1));
+        ctx.fillRect(0, yTop + 0.5, leftKeyWidth - 2, Math.max(1, rowHeight - 0.8));
 
         if (isC) {
           ctx.fillStyle = '#0284c7';
-          ctx.fillRect(0, yTop + 0.5, 4, Math.max(1, rowHeight - 1));
+          ctx.fillRect(0, yTop + 0.5, 4, Math.max(1, rowHeight - 0.8));
         }
 
-        if (rowHeight >= 11) {
+        if (rowHeight >= 9 || isC) {
           ctx.fillStyle = isC ? '#38bdf8' : (isSharp ? '#64748b' : '#cbd5e1');
-          ctx.font = isC ? 'bold 11px "JetBrains Mono", monospace' : '600 10px "JetBrains Mono", monospace';
+          ctx.font = isC ? 'bold 10px "JetBrains Mono", monospace' : '600 9px "JetBrains Mono", monospace';
           ctx.textAlign = 'right';
           ctx.textBaseline = 'middle';
           ctx.fillText(`${noteName}${octave}`, leftKeyWidth - 10, yCenter);
         }
       }
 
-      // 縦のタイミンググリッド線
-      ctx.strokeStyle = 'rgba(51, 65, 85, 0.25)';
-      ctx.lineWidth = 1;
-      for (let x = leftKeyWidth + 60; x < width; x += 60) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, height);
-        ctx.stroke();
-      }
-
-      // 鍵盤とグラフの境界線
       ctx.strokeStyle = '#334155';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -824,204 +1795,277 @@
       ctx.lineTo(leftKeyWidth, height);
       ctx.stroke();
 
-      // 2. 複数の音程トラックを構築してカラオケ風バーを描画
-      const playheadX = leftKeyWidth + graphWidth * 0.85;
-      const stepX = (playheadX - leftKeyWidth) / MAX_HISTORY;
-      const barThickness = Math.max(7, Math.min(16, rowHeight * 0.68));
+      const playheadX = leftKeyWidth + graphWidth * 0.28;
+      const pixelsPerSec = 140;
+      const timeToX = (t) => playheadX + (t - currentTime) * pixelsPerSec;
 
-      // 連続するフレーム間で近い音程同士をトラック（線分）として繋ぐ
-      const completedTracks = [];
-      let activeTracks = []; // { paletteIdx, points: Array<{x, y, midi}> }
+      const visibleStartTime = currentTime - (playheadX - leftKeyWidth) / pixelsPerSec - 0.2;
+      const visibleEndTime = currentTime + (width - playheadX) / pixelsPerSec + 0.2;
 
-      for (let i = 0; i < pitchHistory.length; i++) {
-        const frameNotes = pitchHistory[i] || [];
-        const x = leftKeyWidth + i * stepX;
+      const shift = Number(octaveShiftSelect.value);
+      const barHeight = Math.max(6, Math.min(16, rowHeight * 0.78));
 
-        const usedTrackIndices = new Set();
-        const nextActiveTracks = [];
+      // 2. MIDIノートバーの描画（バーONのトラックのみ）＋ ドラムヒットのタイムラインマーカー
+      const activeAtPlayhead = [];
 
-        frameNotes.forEach((note, noteIdx) => {
-          const y = midiToY(note.midi);
-          // 既存アクティブトラックから最も音程が近いものを探す
-          let bestTrackIdx = -1;
-          let bestDiff = 1.2;
+      for (let i = 0; i < parsedMidiNotes.length; i++) {
+        const n = parsedMidiNotes[i];
+        if (n.start > visibleEndTime) break;
+        if (n.end < visibleStartTime) continue;
 
-          for (let t = 0; t < activeTracks.length; t++) {
-            if (usedTrackIndices.has(t)) continue;
-            const lastPt = activeTracks[t].points[activeTracks[t].points.length - 1];
-            const diff = Math.abs(note.midi - lastPt.midi);
-            if (diff < bestDiff) {
-              bestDiff = diff;
-              bestTrackIdx = t;
+        // ドラムノートは下端にリズムパルスマーカーを描画（音程レーンは汚さない）
+        if (n.isDrum) {
+          if (isDrumSoundOn && isTrackAudible(n.track)) {
+            const dx = timeToX(n.start);
+            if (dx >= leftKeyWidth && dx <= width) {
+              ctx.save();
+              ctx.fillStyle = n.midi === 36 || n.midi === 38
+                ? 'rgba(251, 191, 36, 0.75)'
+                : 'rgba(148, 163, 184, 0.45)';
+              const pulseH = n.midi === 36 || n.midi === 38 ? 8 : 4;
+              ctx.fillRect(dx - 1.5, height - pulseH, 3, pulseH);
+              ctx.restore();
             }
           }
-
-          if (bestTrackIdx !== -1) {
-            usedTrackIndices.add(bestTrackIdx);
-            const track = activeTracks[bestTrackIdx];
-            track.points.push({ x, y, midi: note.midi });
-            nextActiveTracks.push(track);
-          } else {
-            // 新しいトラックを開始（パートごとに色分け）
-            nextActiveTracks.push({
-              paletteIdx: noteIdx % VOICE_PALETTES.length,
-              points: [{ x, y, midi: note.midi }]
-            });
-          }
-        });
-
-        // 今フレームで途切れたトラックを確定リストへ移す
-        for (let t = 0; t < activeTracks.length; t++) {
-          if (!usedTrackIndices.has(t)) {
-            completedTracks.push(activeTracks[t]);
-          }
+          continue;
         }
-        activeTracks = nextActiveTracks;
+
+        if (!isTrackShownOnBar(n.track)) continue;
+
+        const m = n.midi + shift;
+        if (m < minMidiInt - 1 || m > maxMidiInt + 1) continue;
+
+        const x1 = Math.max(leftKeyWidth, timeToX(n.start));
+        const x2 = Math.min(width, timeToX(n.end));
+        const w = x2 - x1;
+        if (w <= 1) continue;
+
+        const y = midiToY(m) - barHeight / 2;
+        const isPast = n.end < currentTime;
+        const isCurrent = n.start <= currentTime && currentTime <= n.end;
+        if (isCurrent) activeAtPlayhead.push({ midi: m, velocity: n.velocity });
+
+        const palette = TRACK_COLORS[n.track % TRACK_COLORS.length];
+        const alpha = isPast
+          ? (0.15 + n.velocity * 0.2)
+          : (0.28 + n.velocity * 0.55);
+
+        ctx.save();
+        ctx.fillStyle = `${palette.fill}${alpha.toFixed(2)})`;
+        ctx.strokeStyle = isPast ? 'rgba(148, 163, 184, 0.35)' : palette.stroke;
+        ctx.lineWidth = isCurrent ? 2.2 : 1.4;
+
+        ctx.beginPath();
+        ctx.roundRect(x1, y, w, barHeight, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        if (w > 26 && !isPast && barHeight >= 10) {
+          const info = getNoteInfo(m);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 9px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(info.jpName, x1 + 5, y + barHeight / 2);
+        }
+        ctx.restore();
       }
 
-      const allTracks = [...completedTracks, ...activeTracks];
-      for (const track of allTracks) {
-        const palette = VOICE_PALETTES[track.paletteIdx];
-        renderPitchSegment(track.points, barThickness, palette);
+      // 3. マイク歌唱軌跡ライン描画
+      const startIdx = Math.max(0, Math.floor(visibleStartTime / STEP_SEC));
+      const currentIdx = Math.floor(currentTime / STEP_SEC);
+
+      let seg = [];
+      const renderUserLine = (pts) => {
+        if (pts.length === 0) return;
+        ctx.save();
+        ctx.lineWidth = Math.max(5, barHeight * 0.55);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        for (let j = 1; j < pts.length; j++) {
+          const p0 = pts[j - 1];
+          const p1 = pts[j];
+          ctx.strokeStyle = p1.isHit ? '#34d399' : '#22d3ee';
+          ctx.shadowColor = p1.isHit ? 'rgba(52, 211, 153, 0.9)' : 'rgba(34, 211, 238, 0.65)';
+          ctx.shadowBlur = p1.isHit ? 14 : 8;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      };
+
+      for (let i = startIdx; i <= currentIdx; i++) {
+        const entry = userSingMap.get(i);
+        const x = timeToX(i * STEP_SEC);
+        if (entry && x >= leftKeyWidth) {
+          const y = midiToY(entry.midi);
+          if (seg.length > 0 && Math.abs(entry.midi - seg[seg.length - 1].midi) > 2.2) {
+            renderUserLine(seg);
+            seg = [];
+          }
+          seg.push({ x, y, midi: entry.midi, isHit: entry.isHit });
+        } else if (seg.length > 0) {
+          renderUserLine(seg);
+          seg = [];
+        }
+      }
+      if (seg.length > 0) {
+        renderUserLine(seg);
       }
 
-      // 3. 現在位置（プレイヘッド）の縦ラインと複数の光るボール・音名タグ
-      ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([4, 4]);
+      // 4. プレイヘッド縦ライン＆現在マーカー
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(playheadX, 0);
       ctx.lineTo(playheadX, height);
       ctx.stroke();
-      ctx.setLineDash([]);
 
-      const latestNotes = pitchHistory[pitchHistory.length - 1] || [];
-      latestNotes.forEach((note, idx) => {
-        const headY = midiToY(note.midi);
-        const info = getNoteInfo(note.midi);
-        const palette = VOICE_PALETTES[idx % VOICE_PALETTES.length];
-
-        // 光るターゲットボール
+      for (const n of activeAtPlayhead) {
+        const gy = midiToY(n.midi);
         ctx.save();
         ctx.beginPath();
-        ctx.arc(playheadX, headY, barThickness * 0.72, 0, Math.PI * 2);
+        ctx.arc(playheadX, gy, 3.5 + n.velocity * 2, 0, Math.PI * 2);
+        ctx.fillStyle = '#fde047';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const curUser = userSingMap.get(currentIdx);
+      if (curUser) {
+        const uy = midiToY(curUser.midi);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(playheadX, uy, Math.max(6, barHeight * 0.65), 0, Math.PI * 2);
         ctx.fillStyle = '#ffffff';
-        ctx.shadowColor = isSynthEnabled ? '#34d399' : palette.border;
+        ctx.shadowColor = curUser.isHit ? '#10b981' : '#06b6d4';
         ctx.shadowBlur = 18;
         ctx.fill();
         ctx.restore();
 
-        // ボールの横に音名タグを表示
-        const soundIcon = isSynthEnabled ? '♪ ' : '';
-        const tagText = `${soundIcon}${info.name} (${info.jpName})`;
-        ctx.font = 'bold 11px "Noto Sans JP", sans-serif';
-        const textWidth = ctx.measureText(tagText).width;
-        const tagX = Math.min(width - textWidth - 16, playheadX + 14);
-        const tagY = Math.max(15, Math.min(height - 15, headY));
-
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-        ctx.strokeStyle = isSynthEnabled ? '#34d399' : palette.border;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.roundRect(tagX - 6, tagY - 11, textWidth + 12, 22, 6);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = isSynthEnabled ? '#6ee7b7' : palette.tag;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(tagText, tagX, tagY);
-      });
-    }
-
-    function renderPitchSegment(points, thickness, palette) {
-      if (points.length === 0) return;
-
-      ctx.save();
-      ctx.shadowColor = palette.glow;
-      ctx.shadowBlur = 12;
-
-      const grad = ctx.createLinearGradient(points[0].x, 0, points[points.length - 1].x + 10, 0);
-      grad.addColorStop(0, palette.start);
-      grad.addColorStop(0.5, palette.mid);
-      grad.addColorStop(1, palette.end);
-
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = thickness;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      ctx.beginPath();
-      ctx.moveTo(points[0].x, points[0].y);
-      if (points.length === 1) {
-        ctx.lineTo(points[0].x + 2, points[0].y);
-      } else {
-        for (let i = 1; i < points.length; i++) {
-          ctx.lineTo(points[i].x, points[i].y);
+        if (curUser.isHit) {
+          ctx.font = '900 12px "Inter", sans-serif';
+          ctx.fillStyle = '#6ee7b7';
+          ctx.textAlign = 'left';
+          ctx.fillText('✨ HIT!', playheadX + 12, uy - 12);
         }
       }
-      ctx.stroke();
-
-      // 中心のハイライト線
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-      ctx.lineWidth = Math.max(1.8, thickness * 0.22);
-      ctx.stroke();
-
-      ctx.restore();
     }
 
     // イベントリスナー
-    startMicBtn.addEventListener('click', startMicrophone);
-    demoModeBtn.addEventListener('click', startDemoMode);
-
-    toggleBtn.addEventListener('click', () => {
-      if (isRunning && !isDemoMode) {
-        stopAll();
+    playPauseBtn.addEventListener('click', () => {
+      if (parsedMidiNotes.length === 0) {
+        showMessage('先にMIDIファイル (.mid) を読み込むか「バンド構成MIDIデモ曲」を選択してください。', 'info');
+        return;
+      }
+      if (isPlaying) {
+        stopPlayback(true);
       } else {
-        startMicrophone();
+        startPlayback();
       }
     });
 
-    demoToggleBtn.addEventListener('click', () => {
-      if (isDemoMode) {
-        stopAll();
-      } else {
-        startDemoMode();
+    restartBtn.addEventListener('click', () => {
+      if (parsedMidiNotes.length === 0) return;
+      const wasPlaying = isPlaying;
+      stopPlayback(false);
+      playbackOffset = 0;
+      userSingMap.clear();
+      totalTargetFrames = 0;
+      matchedFrames = 0;
+      lastValidMicMidi = null;
+      scoreDisplay.textContent = '--- %';
+      seekSlider.value = 0;
+      trackTimeDisplay.textContent = `00:00 / ${formatTime(songDuration)}`;
+      drawKaraokeScreen(0);
+      if (wasPlaying) {
+        startPlayback();
       }
     });
 
-    clearBtn.addEventListener('click', () => {
-      pitchHistory = Array.from({ length: MAX_HISTORY }, () => []);
-      drawPitchCanvas();
+    seekSlider.addEventListener('input', () => {
+      if (parsedMidiNotes.length === 0) return;
+      const wasPlaying = isPlaying;
+      stopPlayback(false);
+      playbackOffset = (Number(seekSlider.value) / 1000) * songDuration;
+      lastValidMicMidi = null;
+      trackTimeDisplay.textContent = `${formatTime(playbackOffset)} / ${formatTime(songDuration)}`;
+      drawKaraokeScreen(playbackOffset);
+      if (wasPlaying) {
+        startPlayback();
+      }
+    });
+
+    micToggleBtn.addEventListener('click', async () => {
+      if (isMicActive && micStream) {
+        micStream.getTracks().forEach(t => {
+          try { t.stop(); } catch (_) {}
+        });
+        micStream = null;
+        isMicActive = false;
+        micToggleBtn.textContent = '🎤 マイクOFF';
+        micToggleBtn.className = 'px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-slate-300 text-xs sm:text-sm font-bold rounded-xl transition';
+      } else {
+        await enableMicrophone();
+      }
+    });
+
+    drumSoundBtn.addEventListener('click', () => {
+      isDrumSoundOn = !isDrumSoundOn;
+      if (isDrumSoundOn) {
+        drumSoundBtn.textContent = '🥁 ドラム音源: ON';
+        drumSoundBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition';
+      } else {
+        drumSoundBtn.textContent = '🥁 ドラム音源: OFF';
+        drumSoundBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700 transition';
+      }
+      drawKaraokeScreen(getCurrentPlaybackTime());
+    });
+
+    guideSynthBtn.addEventListener('click', () => {
+      isGuideSynthOn = !isGuideSynthOn;
+      if (isGuideSynthOn) {
+        guideSynthBtn.textContent = '🎹 楽器シンセ: ON';
+        guideSynthBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-blue-500/20 text-blue-300 border border-blue-500/40 hover:bg-blue-500/30 transition';
+      } else {
+        guideSynthBtn.textContent = '🎹 楽器シンセ: OFF';
+        guideSynthBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700 transition';
+      }
+    });
+
+    aecToggleBtn.addEventListener('click', () => {
+      isAecEnabled = !isAecEnabled;
+      if (isAecEnabled) {
+        aecToggleBtn.textContent = '🛡️ エコー除去: ON';
+        aecToggleBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30 transition';
+      } else {
+        aecToggleBtn.textContent = '🛡️ エコー除去: OFF';
+        aecToggleBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700 transition';
+        echoStatusBadge.classList.add('hidden');
+        echoStatusBadge.classList.remove('flex');
+      }
+    });
+
+    noiseGateSlider.addEventListener('input', () => {
+      noiseGateLabel.textContent = noiseGateSlider.value;
     });
 
     rangeSelect.addEventListener('change', () => {
-      updateViewRange([]);
-      drawPitchCanvas();
-    });
-
-    // シンセON/OFF切り替え
-    synthToggleBtn.addEventListener('click', () => {
-      isSynthEnabled = !isSynthEnabled;
-      if (isSynthEnabled) {
-        synthToggleBtn.innerHTML = '<span>🔊 音程シンセ: ON</span>';
-        synthToggleBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 transition flex items-center gap-1.5';
+      if (rangeSelect.value === 'auto') {
+        fitViewRangeToSongImmediately();
       } else {
-        synthToggleBtn.innerHTML = '<span>🔇 音程シンセ: OFF</span>';
-        synthToggleBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700 transition flex items-center gap-1.5';
-        updatePolySynthTones([]);
+        updateViewRange([], null);
       }
+      drawKaraokeScreen(getCurrentPlaybackTime());
     });
 
-    // 音色（波形）切り替え
-    waveSelect.addEventListener('change', () => {
-      for (const v of synthVoices) {
-        v.osc.type = waveSelect.value;
-      }
+    octaveShiftSelect.addEventListener('change', () => {
+      drawKaraokeScreen(getCurrentPlaybackTime());
     });
 
-    // 初期描画
     window.addEventListener('DOMContentLoaded', () => {
       resizeCanvas();
     });
