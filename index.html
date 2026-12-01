@@ -1,15 +1,15 @@
-# シンプル動画レコーダー Webアプリ
+# リアルタイム音程チェッカー | カラオケ風ピッチバー
 
 <!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>シンプル動画レコーダー Webアプリ</title>
+  <title>リアルタイム音程チェッカー | カラオケ風ピッチバー</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=JetBrains+Mono:wght@600;700&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;800;900&family=JetBrains+Mono:wght@600;700;800&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
   <style>
     body {
       font-family: 'Noto Sans JP', 'Inter', sans-serif;
@@ -19,111 +19,140 @@
     }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 selection:bg-rose-500 selection:text-white">
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center justify-center p-3 sm:p-6 selection:bg-cyan-500 selection:text-slate-950">
 
-  <div class="w-full max-w-3xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
+  <div class="w-full max-w-4xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
     
-    <!-- ヘッダー -->
-    <header class="px-5 py-4 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5">
-        <div class="w-3 h-3 rounded-full bg-rose-500 shadow-lg shadow-rose-500/50"></div>
-        <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">VIDEO RECORDER</h1>
+    <!-- ヘッダー＆リアルタイム音程表示 -->
+    <header class="px-5 py-4 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-black tracking-tight text-white">KARAOKE PITCH BAR</h1>
+          <p class="text-xs text-slate-400">リアルタイム音程・ピッチ可視化＆シンセ発音モニター</p>
+        </div>
       </div>
 
-      <!-- 録画ステータス・経過時間 -->
-      <div class="flex items-center gap-3">
-        <span id="statusBadge" class="px-2.5 py-1 text-xs font-bold rounded-full bg-slate-800 text-slate-400 border border-slate-700">
-          待機中
-        </span>
-        <div id="timerDisplay" class="font-mono-num text-lg sm:text-xl font-bold text-slate-200">
-          00:00
+      <!-- 現在の音名・周波数バッジ -->
+      <div class="flex items-center gap-3 sm:gap-5 bg-slate-950/90 px-4 py-2 rounded-xl border border-slate-800">
+        <div class="text-center min-w-[70px]">
+          <div class="text-[10px] font-bold text-slate-400 tracking-wider">音階 (NOTE)</div>
+          <div id="noteDisplay" class="font-mono-num text-2xl sm:text-3xl font-black text-cyan-400 leading-tight">--</div>
+        </div>
+        <div class="h-8 w-px bg-slate-800"></div>
+        <div class="text-center min-w-[85px]">
+          <div class="text-[10px] font-bold text-slate-400 tracking-wider">周波数</div>
+          <div id="freqDisplay" class="font-mono-num text-sm sm:text-base font-bold text-slate-200">0.0 Hz</div>
+        </div>
+        <div class="h-8 w-px bg-slate-800 hidden sm:block"></div>
+        <div class="text-center min-w-[75px] hidden sm:block">
+          <div class="text-[10px] font-bold text-slate-400 tracking-wider">ズレ (CENTS)</div>
+          <div id="centsDisplay" class="font-mono-num text-sm sm:text-base font-bold text-slate-400">0 ct</div>
         </div>
       </div>
     </header>
 
-    <!-- 入力ソース切り替えバー -->
-    <div class="px-5 py-2.5 bg-slate-950/60 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-      <span class="text-slate-400 font-bold">映像ソース:</span>
-      <div class="flex flex-wrap items-center gap-2">
-        <button id="modeCameraBtn" type="button" class="px-3 py-1.5 rounded-lg font-bold bg-blue-600 text-white transition">
-          📷 カメラ録画
-        </button>
-        <button id="modeScreenBtn" type="button" class="px-3 py-1.5 rounded-lg font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
-          🖥️ 画面録画
-        </button>
-        <button id="modeCanvasBtn" type="button" class="px-3 py-1.5 rounded-lg font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
-          🎨 テスト映像（カメラ不要）
-        </button>
-      </div>
-    </div>
+    <!-- メイン：カラオケ風ピアノロール＆ピッチバーキャンバス -->
+    <main class="p-4 sm:p-5 flex-1 flex flex-col">
+      <div id="canvasWrapper" class="relative w-full h-[360px] sm:h-[430px] bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-inner">
+        <canvas id="pitchCanvas" class="block w-full h-full"></canvas>
 
-    <!-- カメラ映像・プレビューエリア -->
-    <main class="p-4 sm:p-6">
-      <div class="relative w-full aspect-video bg-slate-950 rounded-xl overflow-hidden border border-slate-800 flex items-center justify-center shadow-inner">
-        <!-- ライブカメラ映像 -->
-        <video id="liveVideo" autoplay muted playsinline class="w-full h-full object-cover transform -scale-x-100"></video>
-        
-        <!-- テスト映像用キャンバス -->
-        <canvas id="virtualCanvas" class="hidden w-full h-full object-cover"></canvas>
-
-        <!-- 録画完了後の再生用ビデオ -->
-        <video id="recordedVideo" controls playsinline class="hidden w-full h-full object-contain bg-black"></video>
-
-        <!-- カメラ未起動・エラー時の案内オーバーレイ -->
-        <div id="cameraOverlay" class="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center p-6 text-center z-10">
-          <svg class="w-12 h-12 text-slate-500 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
-          </svg>
-          <p id="overlayMessage" class="text-sm sm:text-base text-slate-300 font-bold mb-4 max-w-md">
-            カメラ・画面の許可を与えるか、カメラ不要の「テスト映像」で録画を試せます
+        <!-- 開始前オーバーレイ -->
+        <div id="startOverlay" class="absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10">
+          <div class="w-16 h-16 rounded-full bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center mb-4 text-cyan-400">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+            </svg>
+          </div>
+          <h2 id="overlayTitle" class="text-lg sm:text-xl font-extrabold text-white mb-2">
+            マイクに向かって歌ったり声を出してみよう！
+          </h2>
+          <p id="overlayDesc" class="text-xs sm:text-sm text-slate-400 max-w-md mb-6 leading-relaxed">
+            声の高さ（音程）をリアルタイムに解析して音程バーを描画し、同じ高さのシンセサイザー音を鳴らします（マイク音声はそのまま出力しません）。
           </p>
           <div class="flex flex-wrap items-center justify-center gap-3">
-            <button id="enableCameraBtn" type="button" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-sm font-bold rounded-xl shadow-lg shadow-blue-600/20 transition">
-              カメラを起動する
+            <button id="startMicBtn" type="button" class="px-6 py-3 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 active:scale-95 text-white font-extrabold rounded-xl shadow-lg shadow-cyan-500/25 transition flex items-center gap-2">
+              <span>🎤 マイクをONにしてスタート</span>
             </button>
-            <button id="startVirtualBtn" type="button" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 active:scale-95 text-slate-200 text-sm font-bold rounded-xl transition">
-              テスト映像で試す
+            <button id="demoModeBtn" type="button" class="px-5 py-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 active:scale-95 text-slate-200 text-sm font-bold rounded-xl transition">
+              🎵 デモ歌声で試す
             </button>
           </div>
         </div>
-
-        <!-- 録画中インジケーター（画面左上） -->
-        <div id="recIndicator" class="hidden absolute top-3 left-3 flex items-center gap-2 bg-black/70 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-white/10 z-20">
-          <span id="recDot" class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
-          <span id="recLabel" class="text-xs font-mono-num font-bold text-white tracking-wider">REC</span>
-        </div>
       </div>
 
-      <!-- メッセージ通知バー -->
-      <div id="messageBox" class="hidden mt-4 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border"></div>
+      <!-- 通知メッセージバー -->
+      <div id="messageBox" class="hidden mt-3 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border"></div>
 
-      <!-- 操作ボタンエリア -->
-      <div class="mt-6 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+      <!-- コントロールパネル -->
+      <div class="mt-4 flex flex-col gap-3 bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
         
-        <!-- 1. 録画開始 / 一時停止 / 再開 メインボタン -->
-        <button id="recordToggleBtn" type="button" disabled class="flex-1 sm:flex-initial min-w-[160px] px-6 py-3.5 bg-rose-600 hover:bg-rose-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed active:scale-95 text-white font-bold rounded-xl shadow-lg shadow-rose-600/20 transition flex items-center justify-center gap-2">
-          <span id="recordBtnIcon" class="w-3 h-3 rounded-full bg-white"></span>
-          <span id="recordBtnText">録画スタート</span>
-        </button>
+        <!-- 上段：測定スタート・デモ・軌跡クリア・シンセ発音設定 -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="toggleBtn" type="button" class="px-5 py-2.5 bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-slate-950 text-sm font-extrabold rounded-xl shadow-md transition">
+              🎤 測定スタート
+            </button>
+            <button id="demoToggleBtn" type="button" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 active:scale-95 text-slate-200 text-xs sm:text-sm font-bold rounded-xl transition">
+              🎵 デモモード
+            </button>
+            <button id="clearBtn" type="button" class="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-bold rounded-xl transition">
+              軌跡クリア
+            </button>
+          </div>
 
-        <!-- 2. 録画終了（確定）ボタン -->
-        <button id="finishBtn" type="button" disabled class="flex-1 sm:flex-initial min-w-[140px] px-5 py-3.5 bg-slate-700 hover:bg-slate-600 disabled:bg-slate-800/60 disabled:text-slate-600 disabled:cursor-not-allowed active:scale-95 text-white font-bold rounded-xl transition flex items-center justify-center gap-2">
-          <span class="w-3 h-3 bg-white rounded-sm"></span>
-          <span>録画完了</span>
-        </button>
+          <!-- シンセ音出力コントロール（マイクのパススルーではなくオシレーター生成音） -->
+          <div class="flex flex-wrap items-center gap-2.5 bg-slate-900 px-3 py-2 rounded-xl border border-slate-800">
+            <button id="synthToggleBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 transition flex items-center gap-1.5">
+              <span>🔊 音程シンセ: ON</span>
+            </button>
 
-        <!-- 3. ダウンロードボタン -->
-        <button id="downloadBtn" type="button" disabled class="flex-1 sm:flex-initial min-w-[160px] px-6 py-3.5 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800/60 disabled:text-slate-600 disabled:cursor-not-allowed active:scale-95 text-white font-bold rounded-xl shadow-lg shadow-emerald-600/20 disabled:shadow-none transition flex items-center justify-center gap-2">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
-          </svg>
-          <span>ダウンロード</span>
-        </button>
+            <select id="waveSelect" aria-label="シンセ音色" class="bg-slate-800 border border-slate-700 text-slate-100 text-xs font-bold rounded-lg px-2 py-1.5 focus:outline-none focus:border-cyan-500">
+              <option value="triangle" selected>🎹 柔らかい音 (三角波)</option>
+              <option value="sine">🔔 純音 (サイン波)</option>
+              <option value="sawtooth">🎻 弦楽器風 (ノコギリ波)</option>
+              <option value="square">🎮 レトロゲーム風 (矩形波)</option>
+            </select>
 
-        <!-- 新しく撮り直すボタン（録画完了後に表示） -->
-        <button id="resetBtn" type="button" class="hidden px-4 py-3.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm font-bold rounded-xl transition">
-          新しく撮り直す
-        </button>
+            <select id="pitchSnapSelect" aria-label="音程補正モード" class="bg-slate-800 border border-slate-700 text-slate-100 text-xs font-bold rounded-lg px-2 py-1.5 focus:outline-none focus:border-cyan-500">
+              <option value="quantize" selected>🎯 半音に自動補正</option>
+              <option value="raw">〰️ 検出周波数をそのまま</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 下段：音域レンジ切替・音量メーター・シンセ音量スライダー -->
+        <div class="flex flex-wrap items-center justify-between gap-4 pt-2.5 border-t border-slate-800/70">
+          <div class="flex items-center gap-2">
+            <label for="rangeSelect" class="text-xs font-bold text-slate-400">表示音域:</label>
+            <select id="rangeSelect" class="bg-slate-800 border border-slate-700 text-slate-100 text-xs font-bold rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-cyan-500">
+              <option value="auto" selected>自動追従（おすすめ）</option>
+              <option value="low">低め (E2 〜 G4)</option>
+              <option value="mid">標準 (A2 〜 C5)</option>
+              <option value="high">高め (C3 〜 G5)</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4">
+            <!-- シンセ出力音量 -->
+            <div class="flex items-center gap-2">
+              <label for="synthVolumeSlider" class="text-xs font-bold text-slate-400">シンセ音量:</label>
+              <input id="synthVolumeSlider" type="range" min="0" max="100" value="35" class="w-20 accent-emerald-400 cursor-pointer">
+            </div>
+
+            <!-- 入力レベルバー -->
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-slate-400">入力音量:</span>
+              <div class="w-24 h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                <div id="volumeBar" class="h-full w-0 bg-gradient-to-r from-emerald-400 via-cyan-400 to-amber-400 transition-all duration-75"></div>
+              </div>
+            </div>
+          </div>
+        </div>
 
       </div>
     </main>
@@ -131,59 +160,74 @@
   </div>
 
   <script>
-    // DOM要素の取得
-    const liveVideo = document.getElementById('liveVideo');
-    const virtualCanvas = document.getElementById('virtualCanvas');
-    const recordedVideo = document.getElementById('recordedVideo');
-    const cameraOverlay = document.getElementById('cameraOverlay');
-    const overlayMessage = document.getElementById('overlayMessage');
-    const enableCameraBtn = document.getElementById('enableCameraBtn');
-    const startVirtualBtn = document.getElementById('startVirtualBtn');
+    // DOM要素
+    const canvasWrapper = document.getElementById('canvasWrapper');
+    const canvas = document.getElementById('pitchCanvas');
+    const ctx = canvas.getContext('2d');
 
-    const modeCameraBtn = document.getElementById('modeCameraBtn');
-    const modeScreenBtn = document.getElementById('modeScreenBtn');
-    const modeCanvasBtn = document.getElementById('modeCanvasBtn');
+    const startOverlay = document.getElementById('startOverlay');
+    const overlayTitle = document.getElementById('overlayTitle');
+    const overlayDesc = document.getElementById('overlayDesc');
+    const startMicBtn = document.getElementById('startMicBtn');
+    const demoModeBtn = document.getElementById('demoModeBtn');
 
-    const statusBadge = document.getElementById('statusBadge');
-    const timerDisplay = document.getElementById('timerDisplay');
-    const recIndicator = document.getElementById('recIndicator');
-    const recDot = document.getElementById('recDot');
-    const recLabel = document.getElementById('recLabel');
+    const noteDisplay = document.getElementById('noteDisplay');
+    const freqDisplay = document.getElementById('freqDisplay');
+    const centsDisplay = document.getElementById('centsDisplay');
     const messageBox = document.getElementById('messageBox');
 
-    const recordToggleBtn = document.getElementById('recordToggleBtn');
-    const recordBtnIcon = document.getElementById('recordBtnIcon');
-    const recordBtnText = document.getElementById('recordBtnText');
-    const finishBtn = document.getElementById('finishBtn');
-    const downloadBtn = document.getElementById('downloadBtn');
-    const resetBtn = document.getElementById('resetBtn');
+    const toggleBtn = document.getElementById('toggleBtn');
+    const demoToggleBtn = document.getElementById('demoToggleBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const rangeSelect = document.getElementById('rangeSelect');
+    const volumeBar = document.getElementById('volumeBar');
 
-    // 状態変数
-    let currentSourceMode = 'camera'; // 'camera' | 'screen' | 'canvas'
-    let mediaStream = null;
-    let mediaRecorder = null;
-    let recordedChunks = [];
-    let recordedBlob = null;
-    let recordedBlobUrl = null;
-    let recordedFileName = 'recorded-video.webm';
-    let timerInterval = null;
-    let elapsedSeconds = 0;
-    let virtualAnimId = null;
+    // シンセコントロール要素
+    const synthToggleBtn = document.getElementById('synthToggleBtn');
+    const waveSelect = document.getElementById('waveSelect');
+    const pitchSnapSelect = document.getElementById('pitchSnapSelect');
+    const synthVolumeSlider = document.getElementById('synthVolumeSlider');
 
-    // メッセージ表示用ヘルパー
+    // 音名テーブル
+    const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const NOTE_NAMES_JP = ['ド', 'ド#', 'レ', 'レ#', 'ミ', 'ファ', 'ファ#', 'ソ', 'ソ#', 'ラ', 'ラ#', 'シ'];
+
+    // オーディオ・状態管理
+    let audioCtx = null;
+    let analyser = null;
+    let micStream = null;
+    let timeDataBuffer = null;
+
+    // シンセサイザー発音用ノード（マイク音声とは完全に独立したオシレーター）
+    let synthOsc = null;
+    let synthGain = null;
+    let synthFilter = null;
+    let isSynthEnabled = true;
+
+    let isRunning = false;
+    let isDemoMode = false;
+    let animFrameId = null;
+
+    // ピッチ履歴データ（カラオケバー用）
+    const MAX_HISTORY = 240;
+    let pitchHistory = new Array(MAX_HISTORY).fill(null);
+
+    // 表示中のMIDIノート範囲
+    let viewMinMidi = 48; // C3
+    let viewMaxMidi = 72; // C5
+    let targetMinMidi = 48;
+    let targetMaxMidi = 72;
+
+    // 通知表示
     function showMessage(text, type = 'info') {
       messageBox.textContent = text;
       messageBox.classList.remove(
         'hidden',
         'bg-rose-950/60', 'border-rose-500/40', 'text-rose-300',
-        'bg-emerald-950/60', 'border-emerald-500/40', 'text-emerald-300',
         'bg-blue-950/60', 'border-blue-500/40', 'text-blue-300'
       );
-      
       if (type === 'error') {
         messageBox.classList.add('bg-rose-950/60', 'border-rose-500/40', 'text-rose-300');
-      } else if (type === 'success') {
-        messageBox.classList.add('bg-emerald-950/60', 'border-emerald-500/40', 'text-emerald-300');
       } else {
         messageBox.classList.add('bg-blue-950/60', 'border-blue-500/40', 'text-blue-300');
       }
@@ -193,512 +237,667 @@
       messageBox.classList.add('hidden');
     }
 
-    // タイマーフォーマット (MM:SS)
-    function formatTime(sec) {
-      const m = String(Math.floor(sec / 60)).padStart(2, '0');
-      const s = String(sec % 60).padStart(2, '0');
-      return `${m}:${s}`;
+    // レスポンシブCanvasリサイズ
+    function resizeCanvas() {
+      const rect = canvasWrapper.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawPitchCanvas();
     }
 
-    function startTimer() {
-      stopTimer();
-      timerInterval = setInterval(() => {
-        elapsedSeconds++;
-        timerDisplay.textContent = formatTime(elapsedSeconds);
-      }, 1000);
+    window.addEventListener('resize', resizeCanvas);
+
+    // 周波数(Hz) <-> MIDIノート番号
+    function freqToMidi(freq) {
+      return 69 + 12 * Math.log2(freq / 440);
     }
 
-    function stopTimer() {
-      if (timerInterval) {
-        clearInterval(timerInterval);
-        timerInterval = null;
+    function midiToFreq(midi) {
+      return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    // MIDIノート番号 -> 音名オブジェクト
+    function getNoteInfo(midiFloat) {
+      const nearestMidi = Math.round(midiFloat);
+      const cents = Math.round((midiFloat - nearestMidi) * 100);
+      const noteIndex = ((nearestMidi % 12) + 12) % 12;
+      const octave = Math.floor(nearestMidi / 12) - 1;
+      const isSharp = NOTE_NAMES[noteIndex].includes('#');
+      return {
+        midi: nearestMidi,
+        name: `${NOTE_NAMES[noteIndex]}${octave}`,
+        jpName: NOTE_NAMES_JP[noteIndex],
+        cents,
+        isSharp
+      };
+    }
+
+    // AudioContextおよび独立シンセオシレーターの初期化
+    // ※マイクのMediaStreamSourceはanalyserにのみ接続し、audioCtx.destinationには一切接続しない
+    async function ensureAudioAndSynth() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === 'suspended') {
+        await audioCtx.resume();
+      }
+
+      if (!synthOsc) {
+        synthOsc = audioCtx.createOscillator();
+        synthFilter = audioCtx.createBiquadFilter();
+        synthGain = audioCtx.createGain();
+
+        synthOsc.type = waveSelect.value;
+        synthOsc.frequency.setValueAtTime(440, audioCtx.currentTime);
+
+        // 耳に優しい音にするためのローパスフィルタ
+        synthFilter.type = 'lowpass';
+        synthFilter.frequency.setValueAtTime(1800, audioCtx.currentTime);
+
+        // 初期音量は0（無音）
+        synthGain.gain.setValueAtTime(0, audioCtx.currentTime);
+
+        // 接続経路: Oscillator -> Filter -> Gain -> Speakers
+        synthOsc.connect(synthFilter);
+        synthFilter.connect(synthGain);
+        synthGain.connect(audioCtx.destination);
+
+        synthOsc.start();
       }
     }
 
-    // 既存ストリーム・アニメーションの停止
-    function stopCurrentStream() {
-      if (virtualAnimId) {
-        cancelAnimationFrame(virtualAnimId);
-        virtualAnimId = null;
+    // 検出された音程に応じてシンセの周波数と音量を更新
+    function updateSynthTone(freq, midiFloat) {
+      if (!audioCtx || !synthOsc || !synthGain) return;
+
+      const now = audioCtx.currentTime;
+      if (!isSynthEnabled || freq <= 0) {
+        // 音が途切れたら滑らかにミュート
+        synthGain.gain.setTargetAtTime(0, now, 0.035);
+        return;
       }
-      if (mediaStream) {
-        mediaStream.getTracks().forEach(track => {
-          try { track.stop(); } catch (_) {}
-        });
-        mediaStream = null;
-      }
+
+      // 「半音に自動補正」なら最も近い鍵盤の周波数、「そのまま」なら検出周波数
+      const targetFreq = pitchSnapSelect.value === 'quantize'
+        ? midiToFreq(Math.round(midiFloat))
+        : freq;
+
+      const userVol = Number(synthVolumeSlider.value) / 100;
+      // 波形ごとの音量バランス調整
+      const waveScale = waveSelect.value === 'sawtooth' || waveSelect.value === 'square' ? 0.14 : 0.28;
+      const targetGain = userVol * waveScale;
+
+      synthOsc.frequency.setTargetAtTime(targetFreq, now, 0.02);
+      synthGain.gain.setTargetAtTime(targetGain, now, 0.025);
     }
 
-    // ソース選択ボタンの見た目更新
-    function updateSourceButtons(mode) {
-      currentSourceMode = mode;
-      const buttons = [
-        { el: modeCameraBtn, id: 'camera' },
-        { el: modeScreenBtn, id: 'screen' },
-        { el: modeCanvasBtn, id: 'canvas' }
-      ];
-      buttons.forEach(({ el, id }) => {
-        if (id === mode) {
-          el.className = 'px-3 py-1.5 rounded-lg font-bold bg-blue-600 text-white transition';
-        } else {
-          el.className = 'px-3 py-1.5 rounded-lg font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+    // 自己相関法（Autocorrelation）による高精度ピッチ検出
+    function detectPitch(buffer, sampleRate) {
+      const SIZE = buffer.length;
+      let rms = 0;
+      for (let i = 0; i < SIZE; i++) {
+        const val = buffer[i];
+        rms += val * val;
+      }
+      rms = Math.sqrt(rms / SIZE);
+
+      // 音量が小さすぎる場合は無音と判定（スピーカーからの回り込み防止のため閾値を少し確保）
+      if (rms < 0.015) {
+        return { freq: -1, rms };
+      }
+
+      // 信号の前後トリミング
+      let r1 = 0;
+      let r2 = SIZE - 1;
+      const threshold = 0.2;
+      for (let i = 0; i < SIZE / 2; i++) {
+        if (Math.abs(buffer[i]) < threshold) {
+          r1 = i;
+          break;
         }
-      });
+      }
+      for (let i = 1; i < SIZE / 2; i++) {
+        if (Math.abs(buffer[SIZE - i]) < threshold) {
+          r2 = SIZE - i;
+          break;
+        }
+      }
+
+      const trimmed = buffer.slice(r1, r2);
+      const len = trimmed.length;
+      if (len < 32) return { freq: -1, rms };
+
+      const c = new Float32Array(len);
+      for (let i = 0; i < len; i++) {
+        let sum = 0;
+        for (let j = 0; j < len - i; j++) {
+          sum += trimmed[j] * trimmed[j + i];
+        }
+        c[i] = sum;
+      }
+
+      let d = 0;
+      while (d < len - 1 && c[d] > c[d + 1]) {
+        d++;
+      }
+
+      let maxVal = -1;
+      let maxPos = -1;
+      for (let i = d; i < len; i++) {
+        if (c[i] > maxVal) {
+          maxVal = c[i];
+          maxPos = i;
+        }
+      }
+
+      if (maxPos <= 0 || maxVal / c[0] < 0.48) {
+        return { freq: -1, rms };
+      }
+
+      // 放物線補間（サブサンプル精度）
+      let T0 = maxPos;
+      if (T0 > 0 && T0 < len - 1) {
+        const x1 = c[T0 - 1];
+        const x2 = c[T0];
+        const x3 = c[T0 + 1];
+        const a = (x1 + x3 - 2 * x2) / 2;
+        const b = (x3 - x1) / 2;
+        if (a !== 0) {
+          T0 = T0 - b / (2 * a);
+        }
+      }
+
+      const freq = sampleRate / T0;
+      if (freq < 65 || freq > 1200) {
+        return { freq: -1, rms };
+      }
+
+      return { freq, rms };
     }
 
-    // 1. カメラ起動
-    async function initCamera() {
-      updateSourceButtons('camera');
+    // マイク起動処理
+    async function startMicrophone() {
       hideMessage();
-      stopCurrentStream();
-
-      liveVideo.classList.remove('hidden');
-      liveVideo.classList.add('-scale-x-100');
-      virtualCanvas.classList.add('hidden');
-      recordedVideo.classList.add('hidden');
+      stopAll();
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        overlayMessage.textContent = 'このプレビュー環境ではカメラの権限が制限されています。「テスト映像で試す」または「画面録画」をご利用ください。';
-        cameraOverlay.classList.remove('hidden');
-        showMessage('プレビュー環境でカメラが制限されています。「テスト映像で試す」を押すとすぐに録画機能を試せます。', 'error');
+        overlayTitle.textContent = 'このプレビュー環境ではマイクが制限されています';
+        overlayDesc.textContent = '「デモ歌声で試す」ボタンを押すと、擬似的な歌声データで音程バーとシンセ音再生を体験できます。';
+        showMessage('プレビュー環境の制限によりマイクが利用できません。「デモモード」でお試しください。', 'error');
         return;
       }
 
       try {
-        mediaStream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: true
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: false
+          },
+          video: false
         });
+
+        await ensureAudioAndSynth();
+
+        // マイク音声は解析用analyserにのみ接続（スピーカー出力へは一切繋がずコピーしない）
+        const source = audioCtx.createMediaStreamSource(micStream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 2048;
+        source.connect(analyser);
+
+        timeDataBuffer = new Float32Array(analyser.fftSize);
+
+        isDemoMode = false;
+        isRunning = true;
+        startOverlay.classList.add('hidden');
+        updateControlButtons();
+        showMessage('マイク測定中：検出した音程と同じ高さのシンセサイザー音を再生しています（ハウリング防止のためイヤホン推奨）。', 'info');
+        loop();
       } catch (err) {
-        try {
-          mediaStream = await navigator.mediaDevices.getUserMedia({
-            video: { width: { ideal: 1280 }, height: { ideal: 720 } },
-            audio: false
-          });
-          showMessage('マイクなし（映像のみ）でカメラを起動しました。', 'info');
-        } catch (videoErr) {
-          overlayMessage.textContent = 'カメラにアクセスできませんでした（プレビュー環境の制限または未接続）。「テスト映像で試す」で動作を確認できます。';
-          cameraOverlay.classList.remove('hidden');
-          showMessage('カメラが許可されていないか、プレビュー枠の制限によりブロックされています。「テスト映像で試す」をお試しください。', 'error');
-          return;
-        }
+        console.error('マイクエラー:', err);
+        overlayTitle.textContent = 'マイクへのアクセスが許可されませんでした';
+        overlayDesc.textContent = 'ブラウザのマイク権限を許可するか、「デモ歌声で試す」ボタンで動作確認ができます。';
+        showMessage('マイクにアクセスできませんでした。権限設定を確認するか「デモモード」をご利用ください。', 'error');
       }
-
-      liveVideo.srcObject = mediaStream;
-      try { await liveVideo.play(); } catch (_) {}
-
-      cameraOverlay.classList.add('hidden');
-      recordToggleBtn.disabled = false;
-      updateUIState('idle');
     }
 
-    // 2. 画面録画起動
-    async function initScreenShare() {
-      updateSourceButtons('screen');
+    // デモモード起動
+    async function startDemoMode() {
       hideMessage();
-      stopCurrentStream();
-
-      liveVideo.classList.remove('hidden', '-scale-x-100');
-      virtualCanvas.classList.add('hidden');
-      recordedVideo.classList.add('hidden');
-
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-        overlayMessage.textContent = 'この環境では画面録画（getDisplayMedia）が制限されています。「テスト映像で試す」をご利用ください。';
-        cameraOverlay.classList.remove('hidden');
-        showMessage('画面共有APIがこの環境では制限されています。', 'error');
-        return;
-      }
+      stopAll();
 
       try {
-        mediaStream = await navigator.mediaDevices.getDisplayMedia({
-          video: true,
-          audio: false
-        });
+        await ensureAudioAndSynth();
       } catch (err) {
-        overlayMessage.textContent = '画面共有がキャンセルされたか、このプレビュー環境では許可されていません。';
-        cameraOverlay.classList.remove('hidden');
-        showMessage('画面の選択がキャンセルされました。', 'error');
-        return;
+        console.warn('AudioContext初期化待機:', err);
       }
 
-      liveVideo.srcObject = mediaStream;
-      try { await liveVideo.play(); } catch (_) {}
-
-      cameraOverlay.classList.add('hidden');
-      recordToggleBtn.disabled = false;
-      updateUIState('idle');
+      isDemoMode = true;
+      isRunning = true;
+      startOverlay.classList.add('hidden');
+      updateControlButtons();
+      showMessage('デモモード稼働中：メロディの音程に合わせてシンセ音が鳴ります。', 'info');
+      loop();
     }
 
-    // 3. カメラ不要のテスト映像（Canvasストリーム）起動
-    function initVirtualCamera() {
-      updateSourceButtons('canvas');
-      hideMessage();
-      stopCurrentStream();
+    // 停止処理
+    function stopAll() {
+      isRunning = false;
+      isDemoMode = false;
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+      if (micStream) {
+        micStream.getTracks().forEach(t => {
+          try { t.stop(); } catch (_) {}
+        });
+        micStream = null;
+      }
+      if (synthOsc) {
+        try { synthOsc.stop(); } catch (_) {}
+        try { synthOsc.disconnect(); } catch (_) {}
+        synthOsc = null;
+      }
+      if (synthFilter) {
+        try { synthFilter.disconnect(); } catch (_) {}
+        synthFilter = null;
+      }
+      if (synthGain) {
+        try { synthGain.disconnect(); } catch (_) {}
+        synthGain = null;
+      }
+      if (audioCtx) {
+        try { audioCtx.close(); } catch (_) {}
+        audioCtx = null;
+      }
+      analyser = null;
+      volumeBar.style.width = '0%';
+      updateControlButtons();
+    }
 
-      liveVideo.classList.add('hidden');
-      recordedVideo.classList.add('hidden');
-      virtualCanvas.classList.remove('hidden');
-      cameraOverlay.classList.add('hidden');
+    // ボタン表示更新
+    function updateControlButtons() {
+      if (isRunning && !isDemoMode) {
+        toggleBtn.textContent = '⏹ 測定ストップ';
+        toggleBtn.className = 'px-5 py-2.5 bg-rose-600 hover:bg-rose-500 active:scale-95 text-white text-sm font-extrabold rounded-xl shadow-md transition';
+      } else {
+        toggleBtn.textContent = '🎤 測定スタート';
+        toggleBtn.className = 'px-5 py-2.5 bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-slate-950 text-sm font-extrabold rounded-xl shadow-md transition';
+      }
 
-      virtualCanvas.width = 1280;
-      virtualCanvas.height = 720;
-      const ctx = virtualCanvas.getContext('2d');
+      if (isDemoMode) {
+        demoToggleBtn.textContent = '⏹ デモ停止';
+        demoToggleBtn.className = 'px-4 py-2.5 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 text-xs sm:text-sm font-extrabold rounded-xl transition';
+      } else {
+        demoToggleBtn.textContent = '🎵 デモモード';
+        demoToggleBtn.className = 'px-4 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 active:scale-95 text-slate-200 text-xs sm:text-sm font-bold rounded-xl transition';
+      }
+    }
 
-      function drawFrame() {
-        const now = new Date();
-        const t = Date.now() / 1000;
-
-        // 背景グラデーション
-        const grad = ctx.createLinearGradient(0, 0, 1280, 720);
-        grad.addColorStop(0, '#0f172a');
-        grad.addColorStop(1, '#1e293b');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, 1280, 720);
-
-        // グリッド線
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
-        ctx.lineWidth = 2;
-        for (let x = 0; x < 1280; x += 80) {
-          ctx.beginPath();
-          ctx.moveTo(x, 0);
-          ctx.lineTo(x, 720);
-          ctx.stroke();
+    // 表示レンジの更新
+    function updateViewRange(latestMidi) {
+      const mode = rangeSelect.value;
+      if (mode === 'low') {
+        targetMinMidi = 40; // E2
+        targetMaxMidi = 67; // G4
+      } else if (mode === 'mid') {
+        targetMinMidi = 45; // A2
+        targetMaxMidi = 72; // C5
+      } else if (mode === 'high') {
+        targetMinMidi = 48; // C3
+        targetMaxMidi = 79; // G5
+      } else if (latestMidi !== null) {
+        if (latestMidi < targetMinMidi + 3) {
+          targetMinMidi = Math.max(28, Math.floor(latestMidi - 6));
+          targetMaxMidi = targetMinMidi + 24;
+        } else if (latestMidi > targetMaxMidi - 3) {
+          targetMaxMidi = Math.min(96, Math.ceil(latestMidi + 6));
+          targetMinMidi = targetMaxMidi - 24;
         }
-        for (let y = 0; y < 720; y += 80) {
-          ctx.beginPath();
-          ctx.moveTo(0, y);
-          ctx.lineTo(1280, y);
-          ctx.stroke();
+      }
+
+      viewMinMidi += (targetMinMidi - viewMinMidi) * 0.12;
+      viewMaxMidi += (targetMaxMidi - viewMaxMidi) * 0.12;
+    }
+
+    // デモ用メロディデータ生成
+    function getDemoPitchSample() {
+      const t = Date.now() / 1000;
+      const melody = [60, 62, 64, 65, 67, 69, 71, 72, 72, 67, 64, 60]; // C4〜C5
+      const stepTime = 0.65;
+      const phase = (t % stepTime) / stepTime;
+      const idx = Math.floor(t / stepTime) % melody.length;
+
+      if (phase > 0.86) {
+        return { freq: -1, rms: 0.005 };
+      }
+
+      const baseMidi = melody[idx];
+      const vibrato = Math.sin(t * 32) * 0.16;
+      const midi = baseMidi + vibrato;
+      const freq = midiToFreq(midi);
+      return { freq, rms: 0.18 + Math.sin(t * 10) * 0.04 };
+    }
+
+    // メインアニメーションループ
+    function loop() {
+      if (!isRunning) return;
+
+      let freq = -1;
+      let rms = 0;
+
+      if (isDemoMode) {
+        const sample = getDemoPitchSample();
+        freq = sample.freq;
+        rms = sample.rms;
+      } else if (analyser && timeDataBuffer && audioCtx) {
+        analyser.getFloatTimeDomainData(timeDataBuffer);
+        const result = detectPitch(timeDataBuffer, audioCtx.sampleRate);
+        freq = result.freq;
+        rms = result.rms;
+      }
+
+      // 音量メーター更新
+      const volPercent = Math.min(100, Math.round(rms * 420));
+      volumeBar.style.width = `${volPercent}%`;
+
+      if (freq > 0) {
+        const midiFloat = freqToMidi(freq);
+        const info = getNoteInfo(midiFloat);
+
+        const prev = pitchHistory[pitchHistory.length - 1];
+        let smoothedMidi = midiFloat;
+        if (prev && prev.midi !== null && Math.abs(midiFloat - prev.midi) < 1.5) {
+          smoothedMidi = prev.midi * 0.35 + midiFloat * 0.65;
         }
 
-        // 動くターゲットサークル（録画・一時停止の動きが分かるように）
-        const cx = 640 + Math.cos(t * 2) * 280;
-        const cy = 360 + Math.sin(t * 3) * 140;
+        // 検出した音程でシンセサイザー音を鳴らす
+        updateSynthTone(freq, smoothedMidi);
+
+        pitchHistory.push({
+          midi: smoothedMidi,
+          cents: info.cents,
+          volume: rms
+        });
+
+        noteDisplay.textContent = info.name;
+        freqDisplay.textContent = `${freq.toFixed(1)} Hz`;
+        const sign = info.cents > 0 ? '+' : '';
+        centsDisplay.textContent = `${sign}${info.cents} ct`;
+        centsDisplay.className = Math.abs(info.cents) <= 15
+          ? 'font-mono-num text-sm sm:text-base font-bold text-emerald-400'
+          : 'font-mono-num text-sm sm:text-base font-bold text-amber-400';
+
+        updateViewRange(smoothedMidi);
+      } else {
+        // 無音時はシンセ音をミュート
+        updateSynthTone(-1, 0);
+
+        pitchHistory.push(null);
+        noteDisplay.textContent = '--';
+        freqDisplay.textContent = '0.0 Hz';
+        centsDisplay.textContent = '0 ct';
+        centsDisplay.className = 'font-mono-num text-sm sm:text-base font-bold text-slate-500';
+        updateViewRange(null);
+      }
+
+      if (pitchHistory.length > MAX_HISTORY) {
+        pitchHistory.shift();
+      }
+
+      drawPitchCanvas();
+      animFrameId = requestAnimationFrame(loop);
+    }
+
+    // カラオケ風音程バーの描画
+    function drawPitchCanvas() {
+      const width = canvasWrapper.clientWidth;
+      const height = canvasWrapper.clientHeight;
+      if (width === 0 || height === 0) return;
+
+      const leftKeyWidth = 68;
+      const graphWidth = width - leftKeyWidth;
+
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, width, height);
+
+      const minMidiInt = Math.floor(viewMinMidi);
+      const maxMidiInt = Math.ceil(viewMaxMidi);
+      const totalSemitones = viewMaxMidi - viewMinMidi;
+      const rowHeight = height / totalSemitones;
+
+      const midiToY = (midi) => {
+        return height - ((midi - viewMinMidi) / totalSemitones) * height;
+      };
+
+      // 1. 横グリッド（各音階レーン）と左側ピアノ鍵盤の描画
+      for (let m = minMidiInt; m <= maxMidiInt; m++) {
+        const yCenter = midiToY(m);
+        const yTop = yCenter - rowHeight / 2;
+        const noteIndex = ((m % 12) + 12) % 12;
+        const octave = Math.floor(m / 12) - 1;
+        const noteName = NOTE_NAMES[noteIndex];
+        const isSharp = noteName.includes('#');
+        const isC = noteIndex === 0;
+
+        if (isC) {
+          ctx.fillStyle = 'rgba(14, 165, 233, 0.08)';
+        } else if (isSharp) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+        } else {
+          ctx.fillStyle = 'rgba(30, 41, 59, 0.25)';
+        }
+        ctx.fillRect(leftKeyWidth, yTop, graphWidth, rowHeight);
+
+        ctx.strokeStyle = isC ? 'rgba(56, 189, 248, 0.28)' : 'rgba(51, 65, 85, 0.35)';
+        ctx.lineWidth = isC ? 1.5 : 1;
         ctx.beginPath();
-        ctx.arc(cx, cy, 42, 0, Math.PI * 2);
-        ctx.fillStyle = '#f43f5e';
-        ctx.fill();
+        ctx.moveTo(leftKeyWidth, yTop);
+        ctx.lineTo(width, yTop);
+        ctx.stroke();
 
-        // タイムコード表示
-        const timeStr = now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0');
+        ctx.fillStyle = isSharp ? '#0f172a' : '#1e293b';
+        ctx.fillRect(0, yTop + 0.5, leftKeyWidth - 2, Math.max(1, rowHeight - 1));
+
+        if (isC) {
+          ctx.fillStyle = '#0284c7';
+          ctx.fillRect(0, yTop + 0.5, 4, Math.max(1, rowHeight - 1));
+        }
+
+        if (rowHeight >= 11) {
+          ctx.fillStyle = isC ? '#38bdf8' : (isSharp ? '#64748b' : '#cbd5e1');
+          ctx.font = isC ? 'bold 11px "JetBrains Mono", monospace' : '600 10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${noteName}${octave}`, leftKeyWidth - 10, yCenter);
+        }
+      }
+
+      // 縦のタイミンググリッド線
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.25)';
+      ctx.lineWidth = 1;
+      for (let x = leftKeyWidth + 60; x < width; x += 60) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+      }
+
+      // 鍵盤とグラフの境界線
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(leftKeyWidth, 0);
+      ctx.lineTo(leftKeyWidth, height);
+      ctx.stroke();
+
+      // 2. カラオケ風音程バー（履歴の描画）
+      const playheadX = leftKeyWidth + graphWidth * 0.85;
+      const stepX = (playheadX - leftKeyWidth) / MAX_HISTORY;
+      const barThickness = Math.max(8, Math.min(18, rowHeight * 0.72));
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(34, 211, 238, 0.65)';
+      ctx.shadowBlur = 12;
+
+      let segment = [];
+      for (let i = 0; i < pitchHistory.length; i++) {
+        const point = pitchHistory[i];
+        const x = leftKeyWidth + i * stepX;
+
+        if (point && point.midi !== null) {
+          const y = midiToY(point.midi);
+          if (segment.length > 0 && Math.abs(point.midi - segment[segment.length - 1].midi) > 1.8) {
+            renderPitchSegment(segment, barThickness);
+            segment = [];
+          }
+          segment.push({ x, y, midi: point.midi, cents: point.cents });
+        } else {
+          if (segment.length > 0) {
+            renderPitchSegment(segment, barThickness);
+            segment = [];
+          }
+        }
+      }
+      if (segment.length > 0) {
+        renderPitchSegment(segment, barThickness);
+      }
+      ctx.restore();
+
+      // 3. 現在位置（プレイヘッド）の縦ラインと光るボール
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(playheadX, 0);
+      ctx.lineTo(playheadX, height);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const latest = pitchHistory[pitchHistory.length - 1];
+      if (latest && latest.midi !== null) {
+        const headY = midiToY(latest.midi);
+        const info = getNoteInfo(latest.midi);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(playheadX, headY, barThickness * 0.75, 0, Math.PI * 2);
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 54px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(timeStr, 640, 350);
+        ctx.shadowColor = isSynthEnabled ? '#34d399' : '#22d3ee';
+        ctx.shadowBlur = 18;
+        ctx.fill();
+        ctx.restore();
 
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = 'bold 26px sans-serif';
-        ctx.fillText('TEST VIDEO STREAM (カメラ不要モード)', 640, 415);
+        const soundIcon = isSynthEnabled ? '♪ ' : '';
+        const tagText = `${soundIcon}${info.name} (${info.jpName})`;
+        ctx.font = 'bold 12px "Noto Sans JP", sans-serif';
+        const textWidth = ctx.measureText(tagText).width;
+        const tagX = Math.min(width - textWidth - 18, playheadX + 14);
+        const tagY = Math.max(16, Math.min(height - 16, headY));
 
-        virtualAnimId = requestAnimationFrame(drawFrame);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.strokeStyle = isSynthEnabled ? '#34d399' : '#22d3ee';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(tagX - 6, tagY - 12, textWidth + 12, 24, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isSynthEnabled ? '#6ee7b7' : '#67e8f9';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tagText, tagX, tagY);
       }
+    }
 
-      drawFrame();
+    function renderPitchSegment(points, thickness) {
+      if (points.length === 0) return;
 
-      if (typeof virtualCanvas.captureStream === 'function') {
-        mediaStream = virtualCanvas.captureStream(30);
-        recordToggleBtn.disabled = false;
-        updateUIState('idle');
-        showMessage('テスト映像モードを起動しました。「録画スタート」で録画・一時停止・ダウンロードをお試しいただけます。', 'info');
+      const grad = ctx.createLinearGradient(points[0].x, 0, points[points.length - 1].x + 10, 0);
+      grad.addColorStop(0, '#0284c7');
+      grad.addColorStop(0.5, '#06b6d4');
+      grad.addColorStop(1, '#67e8f9');
+
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = thickness;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      if (points.length === 1) {
+        ctx.lineTo(points[0].x + 2, points[0].y);
       } else {
-        showMessage('このブラウザはCanvas録画（captureStream）に対応していません。', 'error');
-      }
-    }
-
-    // 対応しているMIMEタイプを取得
-    function getSupportedMimeType() {
-      if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
-        return '';
-      }
-      const types = [
-        'video/webm;codecs=vp9,opus',
-        'video/webm;codecs=vp8,opus',
-        'video/webm;codecs=vp9',
-        'video/webm;codecs=vp8',
-        'video/webm',
-        'video/mp4'
-      ];
-      for (const type of types) {
-        try {
-          if (MediaRecorder.isTypeSupported(type)) {
-            return type;
-          }
-        } catch (_) {}
-      }
-      return '';
-    }
-
-    // 録画開始
-    function startRecording() {
-      if (typeof MediaRecorder === 'undefined') {
-        showMessage('このブラウザはMediaRecorderに対応していません。ChromeまたはEdgeをご利用ください。', 'error');
-        return;
-      }
-
-      if (!mediaStream) {
-        showMessage('映像ソースが起動していません。', 'error');
-        return;
-      }
-
-      hideMessage();
-      recordedChunks = [];
-      recordedBlob = null;
-
-      if (recordedBlobUrl) {
-        URL.revokeObjectURL(recordedBlobUrl);
-        recordedBlobUrl = null;
-      }
-
-      const mimeType = getSupportedMimeType();
-
-      try {
-        mediaRecorder = mimeType
-          ? new MediaRecorder(mediaStream, { mimeType })
-          : new MediaRecorder(mediaStream);
-      } catch (e) {
-        try {
-          mediaRecorder = new MediaRecorder(mediaStream);
-        } catch (fallbackErr) {
-          showMessage('録画の開始に失敗しました: ' + fallbackErr.message, 'error');
-          return;
+        for (let i = 1; i < points.length; i++) {
+          ctx.lineTo(points[i].x, points[i].y);
         }
       }
+      ctx.stroke();
 
-      mediaRecorder.ondataavailable = (event) => {
-        if (event.data && event.data.size > 0) {
-          recordedChunks.push(event.data);
-        }
-      };
-
-      mediaRecorder.onerror = (event) => {
-        console.error('MediaRecorder エラー:', event);
-        stopTimer();
-        showMessage('録画中にエラーが発生しました。', 'error');
-        updateUIState('idle');
-      };
-
-      mediaRecorder.onstop = () => {
-        if (recordedChunks.length === 0) {
-          showMessage('録画データが取得できませんでした。数秒間録画してから「録画完了」を押してください。', 'error');
-          updateUIState('idle');
-          return;
-        }
-
-        const finalMime = (mediaRecorder && mediaRecorder.mimeType) || mimeType || 'video/webm';
-        recordedBlob = new Blob(recordedChunks, { type: finalMime });
-        recordedBlobUrl = URL.createObjectURL(recordedBlob);
-
-        // プレビュー表示に切り替え
-        liveVideo.classList.add('hidden');
-        virtualCanvas.classList.add('hidden');
-        recordedVideo.src = recordedBlobUrl;
-        recordedVideo.classList.remove('hidden');
-
-        // ファイル名設定＆ダウンロードボタン有効化
-        const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
-        const now = new Date();
-        const timestamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
-        recordedFileName = `video_${timestamp}.${ext}`;
-        downloadBtn.disabled = false;
-
-        updateUIState('finished');
-        showMessage('録画が完了しました！「ダウンロード」ボタンから保存できます。', 'success');
-      };
-
-      try {
-        mediaRecorder.start(250);
-      } catch (startErr) {
-        showMessage('録画を開始できませんでした: ' + startErr.message, 'error');
-        return;
-      }
-
-      elapsedSeconds = 0;
-      timerDisplay.textContent = '00:00';
-      startTimer();
-      updateUIState('recording');
-    }
-
-    // 録画の一時停止
-    function pauseRecording() {
-      if (!mediaRecorder || mediaRecorder.state !== 'recording') return;
-
-      if (typeof mediaRecorder.pause === 'function') {
-        try {
-          mediaRecorder.pause();
-          stopTimer();
-          updateUIState('paused');
-          showMessage('録画を一時停止しました。「録画スタート」を押すと続きから録画します。', 'info');
-        } catch (err) {
-          showMessage('このブラウザは一時停止に対応していません。「録画完了」を押してください。', 'error');
-        }
-      } else {
-        showMessage('このブラウザは一時停止に対応していません。「録画完了」を押してください。', 'error');
-      }
-    }
-
-    // 録画の再開
-    function resumeRecording() {
-      if (!mediaRecorder || mediaRecorder.state !== 'paused') return;
-
-      if (typeof mediaRecorder.resume === 'function') {
-        try {
-          mediaRecorder.resume();
-          hideMessage();
-          startTimer();
-          updateUIState('recording');
-        } catch (err) {
-          showMessage('録画の再開に失敗しました: ' + err.message, 'error');
-        }
-      }
-    }
-
-    // 録画の終了（確定）
-    function finishRecording() {
-      if (!mediaRecorder) return;
-      if (mediaRecorder.state === 'recording' || mediaRecorder.state === 'paused') {
-        stopTimer();
-        try {
-          if (typeof mediaRecorder.requestData === 'function') {
-            mediaRecorder.requestData();
-          }
-          mediaRecorder.stop();
-        } catch (err) {
-          console.error('録画停止エラー:', err);
-          showMessage('録画の停止処理中にエラーが発生しました。', 'error');
-        }
-      }
-    }
-
-    // 動画ファイルのダウンロード実行
-    function downloadRecording() {
-      if (!recordedBlob || !recordedBlobUrl) {
-        showMessage('ダウンロードできる録画データがありません。', 'error');
-        return;
-      }
-
-      const a = document.createElement('a');
-      a.style.display = 'none';
-      a.href = recordedBlobUrl;
-      a.download = recordedFileName;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => {
-        document.body.removeChild(a);
-      }, 150);
-    }
-
-    // 新しく撮り直すためのリセット
-    function resetRecorder() {
-      hideMessage();
-      stopTimer();
-      elapsedSeconds = 0;
-      timerDisplay.textContent = '00:00';
-
-      recordedVideo.pause();
-      recordedVideo.removeAttribute('src');
-      recordedVideo.load();
-      recordedVideo.classList.add('hidden');
-
-      if (currentSourceMode === 'canvas') {
-        virtualCanvas.classList.remove('hidden');
-      } else {
-        liveVideo.classList.remove('hidden');
-      }
-
-      recordedBlob = null;
-      if (recordedBlobUrl) {
-        URL.revokeObjectURL(recordedBlobUrl);
-        recordedBlobUrl = null;
-      }
-      downloadBtn.disabled = true;
-
-      updateUIState('idle');
-    }
-
-    // UI状態の更新
-    function updateUIState(state) {
-      if (state === 'idle') {
-        statusBadge.textContent = '待機中';
-        statusBadge.className = 'px-2.5 py-1 text-xs font-bold rounded-full bg-slate-800 text-slate-400 border border-slate-700';
-        recIndicator.classList.add('hidden');
-
-        recordToggleBtn.disabled = false;
-        recordToggleBtn.className = 'flex-1 sm:flex-initial min-w-[160px] px-6 py-3.5 bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-bold rounded-xl shadow-lg shadow-rose-600/20 transition flex items-center justify-center gap-2';
-        recordBtnIcon.className = 'w-3 h-3 rounded-full bg-white';
-        recordBtnText.textContent = '録画スタート';
-
-        finishBtn.disabled = true;
-        resetBtn.classList.add('hidden');
-
-      } else if (state === 'recording') {
-        statusBadge.textContent = '録画中';
-        statusBadge.className = 'px-2.5 py-1 text-xs font-bold rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/40';
-        recIndicator.classList.remove('hidden');
-        recDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
-        recLabel.textContent = 'REC';
-
-        recordToggleBtn.disabled = false;
-        recordToggleBtn.className = 'flex-1 sm:flex-initial min-w-[160px] px-6 py-3.5 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-extrabold rounded-xl shadow-lg shadow-amber-500/20 transition flex items-center justify-center gap-2';
-        recordBtnIcon.className = 'w-3 border-x-4 border-slate-950 h-3.5 bg-transparent';
-        recordBtnText.textContent = '一時停止';
-
-        finishBtn.disabled = false;
-        resetBtn.classList.add('hidden');
-
-      } else if (state === 'paused') {
-        statusBadge.textContent = '一時停止中';
-        statusBadge.className = 'px-2.5 py-1 text-xs font-bold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
-        recIndicator.classList.remove('hidden');
-        recDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
-        recLabel.textContent = 'PAUSE';
-
-        recordToggleBtn.disabled = false;
-        recordToggleBtn.className = 'flex-1 sm:flex-initial min-w-[160px] px-6 py-3.5 bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-bold rounded-xl shadow-lg shadow-rose-600/20 transition flex items-center justify-center gap-2';
-        recordBtnIcon.className = 'w-3 h-3 rounded-full bg-white';
-        recordBtnText.textContent = '録画スタート';
-
-        finishBtn.disabled = false;
-        resetBtn.classList.add('hidden');
-
-      } else if (state === 'finished') {
-        statusBadge.textContent = '録画完了';
-        statusBadge.className = 'px-2.5 py-1 text-xs font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-        recIndicator.classList.add('hidden');
-
-        recordToggleBtn.disabled = true;
-        recordToggleBtn.className = 'flex-1 sm:flex-initial min-w-[160px] px-6 py-3.5 bg-slate-800 text-slate-500 cursor-not-allowed font-bold rounded-xl transition flex items-center justify-center gap-2';
-        recordBtnIcon.className = 'w-3 h-3 rounded-full bg-slate-500';
-        recordBtnText.textContent = '録画スタート';
-
-        finishBtn.disabled = true;
-        resetBtn.classList.remove('hidden');
-      }
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = Math.max(2, thickness * 0.22);
+      ctx.stroke();
     }
 
     // イベントリスナー
-    enableCameraBtn.addEventListener('click', initCamera);
-    startVirtualBtn.addEventListener('click', initVirtualCamera);
-    modeCameraBtn.addEventListener('click', initCamera);
-    modeScreenBtn.addEventListener('click', initScreenShare);
-    modeCanvasBtn.addEventListener('click', initVirtualCamera);
+    startMicBtn.addEventListener('click', startMicrophone);
+    demoModeBtn.addEventListener('click', startDemoMode);
 
-    recordToggleBtn.addEventListener('click', () => {
-      if (!mediaRecorder || mediaRecorder.state === 'inactive') {
-        startRecording();
-      } else if (mediaRecorder.state === 'recording') {
-        pauseRecording();
-      } else if (mediaRecorder.state === 'paused') {
-        resumeRecording();
+    toggleBtn.addEventListener('click', () => {
+      if (isRunning && !isDemoMode) {
+        stopAll();
+      } else {
+        startMicrophone();
       }
     });
 
-    finishBtn.addEventListener('click', finishRecording);
-    downloadBtn.addEventListener('click', downloadRecording);
-    resetBtn.addEventListener('click', resetRecorder);
+    demoToggleBtn.addEventListener('click', () => {
+      if (isDemoMode) {
+        stopAll();
+      } else {
+        startDemoMode();
+      }
+    });
 
-    // ページ読み込み時にカメラ起動を試行
+    clearBtn.addEventListener('click', () => {
+      pitchHistory = new Array(MAX_HISTORY).fill(null);
+      drawPitchCanvas();
+    });
+
+    rangeSelect.addEventListener('change', () => {
+      updateViewRange(null);
+      drawPitchCanvas();
+    });
+
+    // シンセON/OFF切り替え
+    synthToggleBtn.addEventListener('click', () => {
+      isSynthEnabled = !isSynthEnabled;
+      if (isSynthEnabled) {
+        synthToggleBtn.innerHTML = '<span>🔊 音程シンセ: ON</span>';
+        synthToggleBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 transition flex items-center gap-1.5';
+      } else {
+        synthToggleBtn.innerHTML = '<span>🔇 音程シンセ: OFF</span>';
+        synthToggleBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700 transition flex items-center gap-1.5';
+        if (synthGain && audioCtx) {
+          synthGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.02);
+        }
+      }
+    });
+
+    // 音色（波形）切り替え
+    waveSelect.addEventListener('change', () => {
+      if (synthOsc) {
+        synthOsc.type = waveSelect.value;
+      }
+    });
+
+    // 初期描画
     window.addEventListener('DOMContentLoaded', () => {
-      initCamera();
+      resizeCanvas();
     });
   </script>
 </body>
