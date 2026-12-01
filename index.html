@@ -1,0 +1,707 @@
+# シンプル動画レコーダー Webアプリ
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>シンプル動画レコーダー Webアプリ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=JetBrains+Mono:wght@600;700&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans JP', 'Inter', sans-serif;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 selection:bg-rose-500 selection:text-white">
+
+  <div class="w-full max-w-3xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
+    
+    <!-- ヘッダー -->
+    <header class="px-5 py-4 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-3 h-3 rounded-full bg-rose-500 shadow-lg shadow-rose-500/50"></div>
+        <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">VIDEO RECORDER</h1>
+      </div>
+
+      <!-- 録画ステータス・経過時間 -->
+      <div class="flex items-center gap-3">
+        <span id="statusBadge" class="px-2.5 py-1 text-xs font-bold rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+          待機中
+        </span>
+        <div id="timerDisplay" class="font-mono-num text-lg sm:text-xl font-bold text-slate-200">
+          00:00
+        </div>
+      </div>
+    </header>
+
+    <!-- 入力ソース切り替えバー -->
+    <div class="px-5 py-2.5 bg-slate-950/60 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <span class="text-slate-400 font-bold">映像ソース:</span>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="modeCameraBtn" type="button" class="px-3 py-1.5 rounded-lg font-bold bg-blue-600 text-white transition">
+          📷 カメラ録画
+        </button>
+        <button id="modeScreenBtn" type="button" class="px-3 py-1.5 rounded-lg font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+          🖥️ 画面録画
+        </button>
+        <button id="modeCanvasBtn" type="button" class="px-3 py-1.5 rounded-lg font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+          🎨 テスト映像（カメラ不要）
+        </button>
+      </div>
+    </div>
+
+    <!-- カメラ映像・プレビューエリア -->
+    <main class="p-4 sm:p-6">
+      <div class="relative w-full aspect-video bg-slate-950 rounded-xl overflow-hidden border border-slate-800 flex items-center justify-center shadow-inner">
+        <!-- ライブカメラ映像 -->
+        <video id="liveVideo" autoplay muted playsinline class="w-full h-full object-cover transform -scale-x-100"></video>
+        
+        <!-- テスト映像用キャンバス -->
+        <canvas id="virtualCanvas" class="hidden w-full h-full object-cover"></canvas>
+
+        <!-- 録画完了後の再生用ビデオ -->
+        <video id="recordedVideo" controls playsinline class="hidden w-full h-full object-contain bg-black"></video>
+
+        <!-- カメラ未起動・エラー時の案内オーバーレイ -->
+        <div id="cameraOverlay" class="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center p-6 text-center z-10">
+          <svg class="w-12 h-12 text-slate-500 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+          </svg>
+          <p id="overlayMessage" class="text-sm sm:text-base text-slate-300 font-bold mb-4 max-w-md">
+            カメラ・画面の許可を与えるか、カメラ不要の「テスト映像」で録画を試せます
+          </p>
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <button id="enableCameraBtn" type="button" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-sm font-bold rounded-xl shadow-lg shadow-blue-600/20 transition">
+              カメラを起動する
+            </button>
+            <button id="startVirtualBtn" type="button" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 active:scale-95 text-slate-200 text-sm font-bold rounded-xl transition">
+              テスト映像で試す
+            </button>
+          </div>
+        </div>
+
+        <!-- 録画中インジケーター（画面左上） -->
+        <div id="recIndicator" class="hidden absolute top-3 left-3 flex items-center gap-2 bg-black/70 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-white/10 z-20">
+          <span id="recDot" class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
+          <span id="recLabel" class="text-xs font-mono-num font-bold text-white tracking-wider">REC</span>
+        </div>
+      </div>
+
+      <!-- メッセージ通知バー -->
+      <div id="messageBox" class="hidden mt-4 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border"></div>
+
+      <!-- 操作ボタンエリア -->
+      <div class="mt-6 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+        
+        <!-- 1. 録画開始 / 一時停止 / 再開 メインボタン -->
+        <button id="recordToggleBtn" type="button" disabled class="flex-1 sm:flex-initial min-w-[160px] px-6 py-3.5 bg-rose-600 hover:bg-rose-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed active:scale-95 text-white font-bold rounded-xl shadow-lg shadow-rose-600/20 transition flex items-center justify-center gap-2">
+          <span id="recordBtnIcon" class="w-3 h-3 rounded-full bg-white"></span>
+          <span id="recordBtnText">録画スタート</span>
+        </button>
+
+        <!-- 2. 録画終了（確定）ボタン -->
+        <button id="finishBtn" type="button" disabled class="flex-1 sm:flex-initial min-w-[140px] px-5 py-3.5 bg-slate-700 hover:bg-slate-600 disabled:bg-slate-800/60 disabled:text-slate-600 disabled:cursor-not-allowed active:scale-95 text-white font-bold rounded-xl transition flex items-center justify-center gap-2">
+          <span class="w-3 h-3 bg-white rounded-sm"></span>
+          <span>録画完了</span>
+        </button>
+
+        <!-- 3. ダウンロードボタン -->
+        <button id="downloadBtn" type="button" disabled class="flex-1 sm:flex-initial min-w-[160px] px-6 py-3.5 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800/60 disabled:text-slate-600 disabled:cursor-not-allowed active:scale-95 text-white font-bold rounded-xl shadow-lg shadow-emerald-600/20 disabled:shadow-none transition flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+          </svg>
+          <span>ダウンロード</span>
+        </button>
+
+        <!-- 新しく撮り直すボタン（録画完了後に表示） -->
+        <button id="resetBtn" type="button" class="hidden px-4 py-3.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm font-bold rounded-xl transition">
+          新しく撮り直す
+        </button>
+
+      </div>
+    </main>
+
+  </div>
+
+  <script>
+    // DOM要素の取得
+    const liveVideo = document.getElementById('liveVideo');
+    const virtualCanvas = document.getElementById('virtualCanvas');
+    const recordedVideo = document.getElementById('recordedVideo');
+    const cameraOverlay = document.getElementById('cameraOverlay');
+    const overlayMessage = document.getElementById('overlayMessage');
+    const enableCameraBtn = document.getElementById('enableCameraBtn');
+    const startVirtualBtn = document.getElementById('startVirtualBtn');
+
+    const modeCameraBtn = document.getElementById('modeCameraBtn');
+    const modeScreenBtn = document.getElementById('modeScreenBtn');
+    const modeCanvasBtn = document.getElementById('modeCanvasBtn');
+
+    const statusBadge = document.getElementById('statusBadge');
+    const timerDisplay = document.getElementById('timerDisplay');
+    const recIndicator = document.getElementById('recIndicator');
+    const recDot = document.getElementById('recDot');
+    const recLabel = document.getElementById('recLabel');
+    const messageBox = document.getElementById('messageBox');
+
+    const recordToggleBtn = document.getElementById('recordToggleBtn');
+    const recordBtnIcon = document.getElementById('recordBtnIcon');
+    const recordBtnText = document.getElementById('recordBtnText');
+    const finishBtn = document.getElementById('finishBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    // 状態変数
+    let currentSourceMode = 'camera'; // 'camera' | 'screen' | 'canvas'
+    let mediaStream = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let recordedBlob = null;
+    let recordedBlobUrl = null;
+    let recordedFileName = 'recorded-video.webm';
+    let timerInterval = null;
+    let elapsedSeconds = 0;
+    let virtualAnimId = null;
+
+    // メッセージ表示用ヘルパー
+    function showMessage(text, type = 'info') {
+      messageBox.textContent = text;
+      messageBox.classList.remove(
+        'hidden',
+        'bg-rose-950/60', 'border-rose-500/40', 'text-rose-300',
+        'bg-emerald-950/60', 'border-emerald-500/40', 'text-emerald-300',
+        'bg-blue-950/60', 'border-blue-500/40', 'text-blue-300'
+      );
+      
+      if (type === 'error') {
+        messageBox.classList.add('bg-rose-950/60', 'border-rose-500/40', 'text-rose-300');
+      } else if (type === 'success') {
+        messageBox.classList.add('bg-emerald-950/60', 'border-emerald-500/40', 'text-emerald-300');
+      } else {
+        messageBox.classList.add('bg-blue-950/60', 'border-blue-500/40', 'text-blue-300');
+      }
+    }
+
+    function hideMessage() {
+      messageBox.classList.add('hidden');
+    }
+
+    // タイマーフォーマット (MM:SS)
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function startTimer() {
+      stopTimer();
+      timerInterval = setInterval(() => {
+        elapsedSeconds++;
+        timerDisplay.textContent = formatTime(elapsedSeconds);
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    // 既存ストリーム・アニメーションの停止
+    function stopCurrentStream() {
+      if (virtualAnimId) {
+        cancelAnimationFrame(virtualAnimId);
+        virtualAnimId = null;
+      }
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(track => {
+          try { track.stop(); } catch (_) {}
+        });
+        mediaStream = null;
+      }
+    }
+
+    // ソース選択ボタンの見た目更新
+    function updateSourceButtons(mode) {
+      currentSourceMode = mode;
+      const buttons = [
+        { el: modeCameraBtn, id: 'camera' },
+        { el: modeScreenBtn, id: 'screen' },
+        { el: modeCanvasBtn, id: 'canvas' }
+      ];
+      buttons.forEach(({ el, id }) => {
+        if (id === mode) {
+          el.className = 'px-3 py-1.5 rounded-lg font-bold bg-blue-600 text-white transition';
+        } else {
+          el.className = 'px-3 py-1.5 rounded-lg font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+        }
+      });
+    }
+
+    // 1. カメラ起動
+    async function initCamera() {
+      updateSourceButtons('camera');
+      hideMessage();
+      stopCurrentStream();
+
+      liveVideo.classList.remove('hidden');
+      liveVideo.classList.add('-scale-x-100');
+      virtualCanvas.classList.add('hidden');
+      recordedVideo.classList.add('hidden');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        overlayMessage.textContent = 'このプレビュー環境ではカメラの権限が制限されています。「テスト映像で試す」または「画面録画」をご利用ください。';
+        cameraOverlay.classList.remove('hidden');
+        showMessage('プレビュー環境でカメラが制限されています。「テスト映像で試す」を押すとすぐに録画機能を試せます。', 'error');
+        return;
+      }
+
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: true
+        });
+      } catch (err) {
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+          showMessage('マイクなし（映像のみ）でカメラを起動しました。', 'info');
+        } catch (videoErr) {
+          overlayMessage.textContent = 'カメラにアクセスできませんでした（プレビュー環境の制限または未接続）。「テスト映像で試す」で動作を確認できます。';
+          cameraOverlay.classList.remove('hidden');
+          showMessage('カメラが許可されていないか、プレビュー枠の制限によりブロックされています。「テスト映像で試す」をお試しください。', 'error');
+          return;
+        }
+      }
+
+      liveVideo.srcObject = mediaStream;
+      try { await liveVideo.play(); } catch (_) {}
+
+      cameraOverlay.classList.add('hidden');
+      recordToggleBtn.disabled = false;
+      updateUIState('idle');
+    }
+
+    // 2. 画面録画起動
+    async function initScreenShare() {
+      updateSourceButtons('screen');
+      hideMessage();
+      stopCurrentStream();
+
+      liveVideo.classList.remove('hidden', '-scale-x-100');
+      virtualCanvas.classList.add('hidden');
+      recordedVideo.classList.add('hidden');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        overlayMessage.textContent = 'この環境では画面録画（getDisplayMedia）が制限されています。「テスト映像で試す」をご利用ください。';
+        cameraOverlay.classList.remove('hidden');
+        showMessage('画面共有APIがこの環境では制限されています。', 'error');
+        return;
+      }
+
+      try {
+        mediaStream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: false
+        });
+      } catch (err) {
+        overlayMessage.textContent = '画面共有がキャンセルされたか、このプレビュー環境では許可されていません。';
+        cameraOverlay.classList.remove('hidden');
+        showMessage('画面の選択がキャンセルされました。', 'error');
+        return;
+      }
+
+      liveVideo.srcObject = mediaStream;
+      try { await liveVideo.play(); } catch (_) {}
+
+      cameraOverlay.classList.add('hidden');
+      recordToggleBtn.disabled = false;
+      updateUIState('idle');
+    }
+
+    // 3. カメラ不要のテスト映像（Canvasストリーム）起動
+    function initVirtualCamera() {
+      updateSourceButtons('canvas');
+      hideMessage();
+      stopCurrentStream();
+
+      liveVideo.classList.add('hidden');
+      recordedVideo.classList.add('hidden');
+      virtualCanvas.classList.remove('hidden');
+      cameraOverlay.classList.add('hidden');
+
+      virtualCanvas.width = 1280;
+      virtualCanvas.height = 720;
+      const ctx = virtualCanvas.getContext('2d');
+
+      function drawFrame() {
+        const now = new Date();
+        const t = Date.now() / 1000;
+
+        // 背景グラデーション
+        const grad = ctx.createLinearGradient(0, 0, 1280, 720);
+        grad.addColorStop(0, '#0f172a');
+        grad.addColorStop(1, '#1e293b');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 1280, 720);
+
+        // グリッド線
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
+        ctx.lineWidth = 2;
+        for (let x = 0; x < 1280; x += 80) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, 720);
+          ctx.stroke();
+        }
+        for (let y = 0; y < 720; y += 80) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(1280, y);
+          ctx.stroke();
+        }
+
+        // 動くターゲットサークル（録画・一時停止の動きが分かるように）
+        const cx = 640 + Math.cos(t * 2) * 280;
+        const cy = 360 + Math.sin(t * 3) * 140;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+        ctx.fillStyle = '#f43f5e';
+        ctx.fill();
+
+        // タイムコード表示
+        const timeStr = now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0');
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 54px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(timeStr, 640, 350);
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 26px sans-serif';
+        ctx.fillText('TEST VIDEO STREAM (カメラ不要モード)', 640, 415);
+
+        virtualAnimId = requestAnimationFrame(drawFrame);
+      }
+
+      drawFrame();
+
+      if (typeof virtualCanvas.captureStream === 'function') {
+        mediaStream = virtualCanvas.captureStream(30);
+        recordToggleBtn.disabled = false;
+        updateUIState('idle');
+        showMessage('テスト映像モードを起動しました。「録画スタート」で録画・一時停止・ダウンロードをお試しいただけます。', 'info');
+      } else {
+        showMessage('このブラウザはCanvas録画（captureStream）に対応していません。', 'error');
+      }
+    }
+
+    // 対応しているMIMEタイプを取得
+    function getSupportedMimeType() {
+      if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+        return '';
+      }
+      const types = [
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm',
+        'video/mp4'
+      ];
+      for (const type of types) {
+        try {
+          if (MediaRecorder.isTypeSupported(type)) {
+            return type;
+          }
+        } catch (_) {}
+      }
+      return '';
+    }
+
+    // 録画開始
+    function startRecording() {
+      if (typeof MediaRecorder === 'undefined') {
+        showMessage('このブラウザはMediaRecorderに対応していません。ChromeまたはEdgeをご利用ください。', 'error');
+        return;
+      }
+
+      if (!mediaStream) {
+        showMessage('映像ソースが起動していません。', 'error');
+        return;
+      }
+
+      hideMessage();
+      recordedChunks = [];
+      recordedBlob = null;
+
+      if (recordedBlobUrl) {
+        URL.revokeObjectURL(recordedBlobUrl);
+        recordedBlobUrl = null;
+      }
+
+      const mimeType = getSupportedMimeType();
+
+      try {
+        mediaRecorder = mimeType
+          ? new MediaRecorder(mediaStream, { mimeType })
+          : new MediaRecorder(mediaStream);
+      } catch (e) {
+        try {
+          mediaRecorder = new MediaRecorder(mediaStream);
+        } catch (fallbackErr) {
+          showMessage('録画の開始に失敗しました: ' + fallbackErr.message, 'error');
+          return;
+        }
+      }
+
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
+          recordedChunks.push(event.data);
+        }
+      };
+
+      mediaRecorder.onerror = (event) => {
+        console.error('MediaRecorder エラー:', event);
+        stopTimer();
+        showMessage('録画中にエラーが発生しました。', 'error');
+        updateUIState('idle');
+      };
+
+      mediaRecorder.onstop = () => {
+        if (recordedChunks.length === 0) {
+          showMessage('録画データが取得できませんでした。数秒間録画してから「録画完了」を押してください。', 'error');
+          updateUIState('idle');
+          return;
+        }
+
+        const finalMime = (mediaRecorder && mediaRecorder.mimeType) || mimeType || 'video/webm';
+        recordedBlob = new Blob(recordedChunks, { type: finalMime });
+        recordedBlobUrl = URL.createObjectURL(recordedBlob);
+
+        // プレビュー表示に切り替え
+        liveVideo.classList.add('hidden');
+        virtualCanvas.classList.add('hidden');
+        recordedVideo.src = recordedBlobUrl;
+        recordedVideo.classList.remove('hidden');
+
+        // ファイル名設定＆ダウンロードボタン有効化
+        const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+        const now = new Date();
+        const timestamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
+        recordedFileName = `video_${timestamp}.${ext}`;
+        downloadBtn.disabled = false;
+
+        updateUIState('finished');
+        showMessage('録画が完了しました！「ダウンロード」ボタンから保存できます。', 'success');
+      };
+
+      try {
+        mediaRecorder.start(250);
+      } catch (startErr) {
+        showMessage('録画を開始できませんでした: ' + startErr.message, 'error');
+        return;
+      }
+
+      elapsedSeconds = 0;
+      timerDisplay.textContent = '00:00';
+      startTimer();
+      updateUIState('recording');
+    }
+
+    // 録画の一時停止
+    function pauseRecording() {
+      if (!mediaRecorder || mediaRecorder.state !== 'recording') return;
+
+      if (typeof mediaRecorder.pause === 'function') {
+        try {
+          mediaRecorder.pause();
+          stopTimer();
+          updateUIState('paused');
+          showMessage('録画を一時停止しました。「録画スタート」を押すと続きから録画します。', 'info');
+        } catch (err) {
+          showMessage('このブラウザは一時停止に対応していません。「録画完了」を押してください。', 'error');
+        }
+      } else {
+        showMessage('このブラウザは一時停止に対応していません。「録画完了」を押してください。', 'error');
+      }
+    }
+
+    // 録画の再開
+    function resumeRecording() {
+      if (!mediaRecorder || mediaRecorder.state !== 'paused') return;
+
+      if (typeof mediaRecorder.resume === 'function') {
+        try {
+          mediaRecorder.resume();
+          hideMessage();
+          startTimer();
+          updateUIState('recording');
+        } catch (err) {
+          showMessage('録画の再開に失敗しました: ' + err.message, 'error');
+        }
+      }
+    }
+
+    // 録画の終了（確定）
+    function finishRecording() {
+      if (!mediaRecorder) return;
+      if (mediaRecorder.state === 'recording' || mediaRecorder.state === 'paused') {
+        stopTimer();
+        try {
+          if (typeof mediaRecorder.requestData === 'function') {
+            mediaRecorder.requestData();
+          }
+          mediaRecorder.stop();
+        } catch (err) {
+          console.error('録画停止エラー:', err);
+          showMessage('録画の停止処理中にエラーが発生しました。', 'error');
+        }
+      }
+    }
+
+    // 動画ファイルのダウンロード実行
+    function downloadRecording() {
+      if (!recordedBlob || !recordedBlobUrl) {
+        showMessage('ダウンロードできる録画データがありません。', 'error');
+        return;
+      }
+
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = recordedBlobUrl;
+      a.download = recordedFileName;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+      }, 150);
+    }
+
+    // 新しく撮り直すためのリセット
+    function resetRecorder() {
+      hideMessage();
+      stopTimer();
+      elapsedSeconds = 0;
+      timerDisplay.textContent = '00:00';
+
+      recordedVideo.pause();
+      recordedVideo.removeAttribute('src');
+      recordedVideo.load();
+      recordedVideo.classList.add('hidden');
+
+      if (currentSourceMode === 'canvas') {
+        virtualCanvas.classList.remove('hidden');
+      } else {
+        liveVideo.classList.remove('hidden');
+      }
+
+      recordedBlob = null;
+      if (recordedBlobUrl) {
+        URL.revokeObjectURL(recordedBlobUrl);
+        recordedBlobUrl = null;
+      }
+      downloadBtn.disabled = true;
+
+      updateUIState('idle');
+    }
+
+    // UI状態の更新
+    function updateUIState(state) {
+      if (state === 'idle') {
+        statusBadge.textContent = '待機中';
+        statusBadge.className = 'px-2.5 py-1 text-xs font-bold rounded-full bg-slate-800 text-slate-400 border border-slate-700';
+        recIndicator.classList.add('hidden');
+
+        recordToggleBtn.disabled = false;
+        recordToggleBtn.className = 'flex-1 sm:flex-initial min-w-[160px] px-6 py-3.5 bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-bold rounded-xl shadow-lg shadow-rose-600/20 transition flex items-center justify-center gap-2';
+        recordBtnIcon.className = 'w-3 h-3 rounded-full bg-white';
+        recordBtnText.textContent = '録画スタート';
+
+        finishBtn.disabled = true;
+        resetBtn.classList.add('hidden');
+
+      } else if (state === 'recording') {
+        statusBadge.textContent = '録画中';
+        statusBadge.className = 'px-2.5 py-1 text-xs font-bold rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/40';
+        recIndicator.classList.remove('hidden');
+        recDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+        recLabel.textContent = 'REC';
+
+        recordToggleBtn.disabled = false;
+        recordToggleBtn.className = 'flex-1 sm:flex-initial min-w-[160px] px-6 py-3.5 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-extrabold rounded-xl shadow-lg shadow-amber-500/20 transition flex items-center justify-center gap-2';
+        recordBtnIcon.className = 'w-3 border-x-4 border-slate-950 h-3.5 bg-transparent';
+        recordBtnText.textContent = '一時停止';
+
+        finishBtn.disabled = false;
+        resetBtn.classList.add('hidden');
+
+      } else if (state === 'paused') {
+        statusBadge.textContent = '一時停止中';
+        statusBadge.className = 'px-2.5 py-1 text-xs font-bold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        recIndicator.classList.remove('hidden');
+        recDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+        recLabel.textContent = 'PAUSE';
+
+        recordToggleBtn.disabled = false;
+        recordToggleBtn.className = 'flex-1 sm:flex-initial min-w-[160px] px-6 py-3.5 bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-bold rounded-xl shadow-lg shadow-rose-600/20 transition flex items-center justify-center gap-2';
+        recordBtnIcon.className = 'w-3 h-3 rounded-full bg-white';
+        recordBtnText.textContent = '録画スタート';
+
+        finishBtn.disabled = false;
+        resetBtn.classList.add('hidden');
+
+      } else if (state === 'finished') {
+        statusBadge.textContent = '録画完了';
+        statusBadge.className = 'px-2.5 py-1 text-xs font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        recIndicator.classList.add('hidden');
+
+        recordToggleBtn.disabled = true;
+        recordToggleBtn.className = 'flex-1 sm:flex-initial min-w-[160px] px-6 py-3.5 bg-slate-800 text-slate-500 cursor-not-allowed font-bold rounded-xl transition flex items-center justify-center gap-2';
+        recordBtnIcon.className = 'w-3 h-3 rounded-full bg-slate-500';
+        recordBtnText.textContent = '録画スタート';
+
+        finishBtn.disabled = true;
+        resetBtn.classList.remove('hidden');
+      }
+    }
+
+    // イベントリスナー
+    enableCameraBtn.addEventListener('click', initCamera);
+    startVirtualBtn.addEventListener('click', initVirtualCamera);
+    modeCameraBtn.addEventListener('click', initCamera);
+    modeScreenBtn.addEventListener('click', initScreenShare);
+    modeCanvasBtn.addEventListener('click', initVirtualCamera);
+
+    recordToggleBtn.addEventListener('click', () => {
+      if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+        startRecording();
+      } else if (mediaRecorder.state === 'recording') {
+        pauseRecording();
+      } else if (mediaRecorder.state === 'paused') {
+        resumeRecording();
+      }
+    });
+
+    finishBtn.addEventListener('click', finishRecording);
+    downloadBtn.addEventListener('click', downloadRecording);
+    resetBtn.addEventListener('click', resetRecorder);
+
+    // ページ読み込み時にカメラ起動を試行
+    window.addEventListener('DOMContentLoaded', () => {
+      initCamera();
+    });
+  </script>
+</body>
+</html>
+
+
